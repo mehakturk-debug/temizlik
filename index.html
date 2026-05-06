@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Temizlik Takip Sistemi</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --primary: #0ea5e9;
+  --primary-dark: #0284c7;
+  --primary-light: #e0f2fe;
+  --success: #22c55e;
+  --success-light: #dcfce7;
+  --warning: #f59e0b;
+  --warning-light: #fef3c7;
+  --danger: #ef4444;
+  --danger-light: #fee2e2;
+  --purple: #8b5cf6;
+  --purple-light: #ede9fe;
+  --gold: #f59e0b;
+  --silver: #94a3b8;
+  --bronze: #cd7c42;
+  --bg: #f0f9ff;
+  --card: #ffffff;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --sidebar-w: 270px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ===== CONFETTI CANVAS ===== */
+#confettiCanvas {
+  position: fixed; inset: 0; pointer-events: none; z-index: 9990; display: none;
+}
+
+/* ===== CELEBRATION OVERLAY ===== */
+.celebration-overlay {
+  display: none; position: fixed; inset: 0;
+  background: radial-gradient(circle at center, rgba(14,165,233,0.95) 0%, rgba(15,23,42,0.97) 70%);
+  z-index: 9991; align-items: center; justify-content: center;
+  flex-direction: column; padding: 20px;
+}
+.celebration-overlay.open { display: flex; }
+.celebration-content { text-align: center; color: #fff; max-width: 500px; }
+.celebration-emoji-row {
+  font-size: 3.5rem; margin-bottom: 16px; letter-spacing: 8px;
+  animation: bounceRow 1s infinite alternate;
+}
+@keyframes bounceRow {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-12px) scale(1.08); }
+}
+.celebration-title {
+  font-family: 'Nunito', sans-serif; font-size: 2.2rem; font-weight: 900;
+  color: #fff; margin-bottom: 8px;
+  text-shadow: 0 0 30px rgba(255,255,255,0.5);
+  animation: glowPulse 1.5s infinite;
+}
+@keyframes glowPulse {
+  0%,100% { text-shadow: 0 0 20px rgba(255,255,255,0.3); }
+  50% { text-shadow: 0 0 40px rgba(255,255,255,0.8), 0 0 60px rgba(14,165,233,0.6); }
+}
+.celebration-sub { font-size: 1rem; color: rgba(255,255,255,0.7); margin-bottom: 28px; line-height: 1.6; }
+.celebration-dorm-name {
+  font-family: 'Nunito', sans-serif; font-size: 1.4rem; font-weight: 900;
+  color: #fbbf24; margin-bottom: 12px; letter-spacing: 2px;
+  animation: shimmer 2s infinite;
+}
+@keyframes shimmer {
+  0%,100% { opacity: 1; } 50% { opacity: 0.7; }
+}
+.celebration-close {
+  padding: 13px 36px; background: var(--success); color: #fff;
+  border: none; border-radius: 30px; font-family: 'Nunito', sans-serif;
+  font-size: 1rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(34,197,94,0.4); transition: transform 0.2s;
+}
+.celebration-close:hover { transform: scale(1.05); }
+.celebration-stars {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+}
+.star {
+  position: absolute; color: #fbbf24; font-size: 1.2rem;
+  animation: starFloat linear infinite;
+  opacity: 0;
+}
+@keyframes starFloat {
+  0% { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translateY(-20px) rotate(720deg); opacity: 0; }
+}
+.floor-done-toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--success); color: #fff; padding: 12px 20px;
+  border-radius: 12px; font-family: 'Nunito', sans-serif; font-weight: 800;
+  font-size: 0.9rem; z-index: 9000; transform: translateY(80px); opacity: 0;
+  transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 0 8px 24px rgba(34,197,94,0.4);
+}
+.floor-done-toast.show { transform: translateY(0); opacity: 1; }
+
+/* ===== LOGIN ===== */
+#loginScreen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0ea5e9 100%); padding: 20px;
+}
+.login-box {
+  background: #fff; border-radius: 20px; padding: 40px; width: 100%; max-width: 400px;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+}
+.login-logo { text-align: center; margin-bottom: 30px; }
+.login-logo .icon { font-size: 3rem; display: block; margin-bottom: 10px; }
+.login-logo h1 { font-family: 'Nunito', sans-serif; font-size: 1.35rem; font-weight: 900; color: var(--text); line-height: 1.3; }
+.login-logo p { font-size: 0.82rem; color: var(--text-muted); margin-top: 6px; }
+.login-form .fg { margin-bottom: 16px; }
+.login-form label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px; }
+.login-form input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'Outfit', sans-serif; font-size: 0.9rem; color: var(--text); outline: none; transition: border 0.2s; }
+.login-form input:focus { border-color: var(--primary); }
+.login-btn { width: 100%; padding: 12px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; border: none; border-radius: 10px; font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 800; cursor: pointer; transition: opacity 0.2s; margin-top: 8px; }
+.login-btn:hover { opacity: 0.9; }
+.login-error { color: var(--danger); font-size: 0.82rem; text-align: center; margin-top: 12px; display: none; }
+
+/* ===== APP ===== */
+#appScreen { display: none; min-height: 100vh; flex-direction: row; }
+#appScreen.visible { display: flex; }
+
+/* SIDEBAR */
+.sidebar { width: var(--sidebar-w); background: linear-gradient(160deg, #0f172a 0%, #1e3a5f 100%); min-height: 100vh; position: fixed; left: 0; top: 0; display: flex; flex-direction: column; z-index: 100; transition: transform 0.3s; overflow-y: auto; }
+.sidebar-logo { padding: 20px 18px 14px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+.sidebar-logo .icon-wrap { width: 38px; height: 38px; background: var(--primary); border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; font-size: 1.1rem; }
+.sidebar-logo h1 { font-family: 'Nunito', sans-serif; font-size: 0.9rem; font-weight: 900; color: #fff; line-height: 1.3; }
+.sidebar-logo span { font-size: 0.7rem; color: #94a3b8; }
+.user-pill { margin: 10px 14px; background: rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+.user-pill-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Nunito', sans-serif; font-size: 0.75rem; font-weight: 900; color: #fff; flex-shrink: 0; overflow: hidden; }
+.user-pill-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.user-pill-name { font-size: 0.8rem; font-weight: 600; color: #fff; }
+.user-pill-role { font-size: 0.65rem; color: #94a3b8; }
+.user-pill-logout { margin-left: auto; background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 0.8rem; transition: color 0.2s; }
+.user-pill-logout:hover { color: var(--danger); }
+nav { flex: 1; padding: 12px 10px; }
+.nav-label { font-size: 0.62rem; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 1px; padding: 8px 8px 4px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; cursor: pointer; color: #94a3b8; font-size: 0.84rem; font-weight: 500; transition: all 0.2s; margin-bottom: 2px; border: none; background: none; width: 100%; text-align: left; }
+.nav-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.nav-item.active { background: var(--primary); color: #fff; }
+.nav-item .icon { font-size: 1rem; width: 18px; text-align: center; }
+.nav-item .badge { margin-left: auto; background: rgba(255,255,255,0.2); color: #fff; font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 20px; }
+.nav-item.overdue-nav .badge { background: var(--danger); }
+.sidebar-footer { padding: 14px; border-top: 1px solid rgba(255,255,255,0.1); }
+.sidebar-footer p { font-size: 0.68rem; color: #475569; }
+
+/* MAIN */
+.main { margin-left: var(--sidebar-w); flex: 1; min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { background: #fff; border-bottom: 1px solid var(--border); padding: 13px 22px; display: flex; align-items: center; gap: 14px; position: sticky; top: 0; z-index: 50; }
+.topbar h2 { font-family: 'Nunito', sans-serif; font-size: 1.1rem; font-weight: 800; color: var(--text); flex: 1; }
+.topbar-date { font-size: 0.78rem; color: var(--text-muted); background: var(--border); padding: 5px 11px; border-radius: 20px; }
+.hamburger { display: none; background: none; border: none; cursor: pointer; font-size: 1.4rem; color: var(--text); }
+.content { padding: 22px; flex: 1; }
+
+/* VIEWS */
+.view { display: none; }
+.view.active { display: block; }
+
+/* STAT CARDS */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.stat-card { background: var(--card); border-radius: 14px; padding: 16px; border: 1px solid var(--border); position: relative; overflow: hidden; }
+.stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+.stat-card.blue::before { background: var(--primary); }
+.stat-card.green::before { background: var(--success); }
+.stat-card.orange::before { background: var(--warning); }
+.stat-card.red::before { background: var(--danger); }
+.stat-card.purple::before { background: var(--purple); }
+.stat-card .label { font-size: 0.72rem; color: var(--text-muted); font-weight: 500; margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.5px; }
+.stat-card .value { font-family: 'Nunito', sans-serif; font-size: 1.9rem; font-weight: 900; line-height: 1; margin-bottom: 3px; }
+.stat-card .sub { font-size: 0.72rem; color: var(--text-muted); }
+
+/* CARD */
+.card { background: var(--card); border-radius: 14px; border: 1px solid var(--border); overflow: hidden; margin-bottom: 18px; }
+.card-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.card-header h3 { font-family: 'Nunito', sans-serif; font-size: 0.92rem; font-weight: 800; }
+.card-body { padding: 14px 18px; }
+
+/* PROGRESS */
+.floor-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; cursor: pointer; }
+.floor-row:last-child { margin-bottom: 0; }
+.floor-name { font-size: 0.78rem; font-weight: 600; width: 120px; flex-shrink: 0; }
+.progress-wrap { flex: 1; }
+.progress-bar { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 99px; transition: width 1s ease; }
+.progress-fill.green { background: var(--success); }
+.progress-fill.orange { background: var(--warning); }
+.progress-fill.red { background: var(--danger); }
+.progress-fill.blue { background: var(--primary); }
+.floor-pct { font-size: 0.75rem; font-weight: 700; width: 36px; text-align: right; color: var(--text-muted); }
+
+/* DASH GRID */
+.dash-grid { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 18px; margin-bottom: 18px; }
+
+/* ACTIVITY */
+.activity-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.activity-item:last-child { border-bottom: none; }
+.activity-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.activity-dot.green { background: var(--success); }
+.activity-dot.blue { background: var(--primary); }
+.activity-dot.red { background: var(--danger); }
+.activity-text { font-size: 0.8rem; color: var(--text); }
+.activity-time { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; }
+
+/* FLOOR */
+.floor-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.floor-summary-card { background: var(--card); border-radius: 12px; border: 1px solid var(--border); padding: 13px; text-align: center; }
+.floor-summary-card .num { font-family: 'Nunito', sans-serif; font-size: 1.5rem; font-weight: 900; display: block; }
+.floor-summary-card .lbl { font-size: 0.7rem; color: var(--text-muted); font-weight: 500; }
+
+/* ROOMS */
+.room-section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 14px; overflow: hidden; }
+.room-header { padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; background: var(--bg); border-bottom: 1px solid var(--border); }
+.room-header-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.room-title { font-family: 'Nunito', sans-serif; font-size: 0.9rem; font-weight: 800; }
+.room-progress-mini { font-size: 0.7rem; font-weight: 600; padding: 3px 9px; border-radius: 20px; }
+.room-progress-mini.done { background: var(--success-light); color: #16a34a; }
+.room-progress-mini.partial { background: var(--warning-light); color: #d97706; }
+.room-progress-mini.todo { background: var(--danger-light); color: #dc2626; }
+.room-body { padding: 10px 14px; }
+.task-list { list-style: none; }
+.task-item { display: flex; align-items: center; gap: 9px; padding: 8px 5px; border-radius: 8px; transition: background 0.15s; border-bottom: 1px solid #f1f5f9; }
+.task-item:last-child { border-bottom: none; }
+.task-item:hover { background: var(--bg); }
+.task-item.overdue-task { background: #fff5f5; }
+.task-item.overdue-task:hover { background: #fee2e2; }
+.task-check { width: 19px; height: 19px; border-radius: 6px; border: 2px solid var(--border); cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.2s; background: #fff; }
+.task-check.checked { background: var(--success); border-color: var(--success); color: #fff; }
+.task-check.checked::after { content: '✓'; font-size: 0.65rem; font-weight: 700; }
+.task-check.disabled { opacity: 0.4; cursor: not-allowed; }
+.task-name { font-size: 0.8rem; flex: 1; color: var(--text); font-weight: 500; }
+.task-name.done-text { text-decoration: line-through; color: var(--text-muted); }
+.task-meta { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.task-freq { font-size: 0.66rem; padding: 2px 7px; border-radius: 20px; background: var(--border); color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.task-freq.overdue { background: var(--danger-light); color: var(--danger); }
+.task-freq.due-soon { background: var(--warning-light); color: #d97706; }
+.task-personnel { font-size: 0.7rem; color: var(--text-muted); background: var(--border); padding: 2px 7px; border-radius: 20px; cursor: pointer; white-space: nowrap; transition: background 0.2s; }
+.task-personnel:hover { background: var(--primary-light); color: var(--primary-dark); }
+.task-personnel.assigned { background: var(--primary-light); color: var(--primary-dark); font-weight: 600; }
+.task-last-done { font-size: 0.62rem; color: var(--text-muted); }
+
+/* PERSONNEL */
+.personnel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.personnel-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; position: relative; }
+.personnel-photo-wrap { width: 56px; height: 56px; border-radius: 50%; overflow: hidden; margin-bottom: 11px; position: relative; cursor: pointer; }
+.personnel-photo-wrap img { width: 100%; height: 100%; object-fit: cover; }
+.personnel-avatar { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Nunito', sans-serif; font-size: 1.1rem; font-weight: 900; color: #fff; margin-bottom: 11px; }
+.personnel-photo-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; border-radius: 50%; font-size: 1.1rem; }
+.personnel-photo-wrap:hover .personnel-photo-overlay { opacity: 1; }
+.personnel-photo-input { display: none; }
+.personnel-name { font-family: 'Nunito', sans-serif; font-size: 0.95rem; font-weight: 800; margin-bottom: 3px; }
+.personnel-role { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 12px; }
+.personnel-stats { display: flex; gap: 14px; flex-wrap: wrap; }
+.personnel-stat .n { font-family: 'Nunito', sans-serif; font-size: 1.2rem; font-weight: 900; display: block; color: var(--primary); }
+.personnel-stat .l { font-size: 0.65rem; color: var(--text-muted); font-weight: 500; }
+.personnel-points-badge { display: inline-flex; align-items: center; gap: 4px; background: linear-gradient(135deg,#fbbf24,#f59e0b); color: #fff; padding: 3px 10px; border-radius: 20px; font-family: 'Nunito', sans-serif; font-size: 0.75rem; font-weight: 900; margin-top: 8px; }
+.delete-btn { position: absolute; top: 13px; right: 13px; background: none; border: none; color: #cbd5e1; cursor: pointer; font-size: 0.95rem; transition: color 0.2s; }
+.delete-btn:hover { color: var(--danger); }
+
+/* ===== LEADERBOARD ===== */
+.leaderboard-wrap { padding: 4px 0; }
+.lb-item { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--border); transition: background 0.15s; }
+.lb-item:last-child { border-bottom: none; }
+.lb-item:hover { background: var(--bg); }
+.lb-rank { font-family: 'Nunito', sans-serif; font-size: 1.1rem; font-weight: 900; width: 36px; text-align: center; flex-shrink: 0; }
+.lb-rank.gold { color: var(--gold); }
+.lb-rank.silver { color: var(--silver); }
+.lb-rank.bronze { color: var(--bronze); }
+.lb-rank.normal { color: var(--text-muted); font-size: 0.9rem; }
+.lb-photo { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; flex-shrink: 0; border: 3px solid var(--border); }
+.lb-photo.gold-border { border-color: var(--gold); box-shadow: 0 0 10px rgba(245,158,11,0.4); }
+.lb-photo.silver-border { border-color: var(--silver); }
+.lb-photo.bronze-border { border-color: var(--bronze); }
+.lb-photo img { width: 100%; height: 100%; object-fit: cover; }
+.lb-avatar { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 900; color: #fff; }
+.lb-info { flex: 1; }
+.lb-name { font-family: 'Nunito', sans-serif; font-size: 0.92rem; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.lb-role { font-size: 0.72rem; color: var(--text-muted); }
+.lb-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.lb-points { font-family: 'Nunito', sans-serif; font-size: 1.3rem; font-weight: 900; color: var(--gold); display: flex; align-items: center; gap: 4px; }
+.lb-points-lbl { font-size: 0.65rem; color: var(--text-muted); font-weight: 500; }
+.lb-done-count { font-size: 0.72rem; color: var(--success); font-weight: 600; background: var(--success-light); padding: 2px 8px; border-radius: 20px; }
+.lb-bar-wrap { width: 100%; background: var(--border); border-radius: 99px; height: 5px; margin-top: 6px; }
+.lb-bar { height: 5px; border-radius: 99px; transition: width 1s ease; }
+.lb-top1 { background: linear-gradient(135deg, #fffbeb, #fef3c7); border-color: #fde68a; }
+
+/* FORMS */
+.add-form { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+.add-form h3 { font-family: 'Nunito', sans-serif; font-size: 0.9rem; font-weight: 800; margin-bottom: 14px; }
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 140px; }
+.form-group label { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.form-group input, .form-group select { padding: 8px 11px; border: 1.5px solid var(--border); border-radius: 8px; font-family: 'Outfit', sans-serif; font-size: 0.83rem; background: #fff; color: var(--text); transition: border 0.2s; outline: none; }
+.form-group input:focus, .form-group select:focus { border-color: var(--primary); }
+.btn { padding: 8px 16px; border-radius: 8px; font-family: 'Outfit', sans-serif; font-size: 0.83rem; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-danger { background: var(--danger-light); color: var(--danger); }
+.btn-danger:hover { background: var(--danger); color: #fff; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-warning { background: var(--warning); color: #fff; }
+.btn-sm { padding: 5px 11px; font-size: 0.75rem; }
+.btn-purple { background: var(--purple); color: #fff; }
+
+/* MODAL */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; padding: 14px; }
+.modal-overlay.open { display: flex; }
+.modal { background: #fff; border-radius: 16px; padding: 22px; width: 100%; max-width: 420px; max-height: 90vh; overflow-y: auto; }
+.modal h3 { font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 800; margin-bottom: 7px; }
+.modal p { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 14px; }
+.modal-task-name { font-size: 0.83rem; font-weight: 600; padding: 9px 11px; background: var(--bg); border-radius: 8px; margin-bottom: 14px; color: var(--primary-dark); }
+.personnel-list-modal { list-style: none; margin-bottom: 14px; }
+.personnel-list-modal li { padding: 9px 11px; border-radius: 8px; cursor: pointer; font-size: 0.83rem; font-weight: 500; transition: background 0.15s; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.personnel-list-modal li:hover { background: var(--primary-light); color: var(--primary-dark); }
+.personnel-list-modal li.selected { background: var(--primary); color: #fff; }
+.modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* RECORDS TABLE */
+.records-table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+th { text-align: left; padding: 9px 11px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); background: var(--bg); border-bottom: 1px solid var(--border); }
+td { padding: 9px 11px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #f8fafc; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 0.68rem; font-weight: 600; }
+.tag.green { background: var(--success-light); color: #16a34a; }
+.tag.blue { background: var(--primary-light); color: var(--primary-dark); }
+.tag.orange { background: var(--warning-light); color: #d97706; }
+.tag.red { background: var(--danger-light); color: var(--danger); }
+.tag.purple { background: var(--purple-light); color: var(--purple); }
+
+/* CIRCLE CHART */
+.circle-wrap { display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 10px; }
+.circle-chart { position: relative; width: 95px; height: 95px; }
+.circle-chart svg { transform: rotate(-90deg); }
+.circle-chart .track { fill: none; stroke: var(--border); stroke-width: 8; }
+.circle-chart .fill { fill: none; stroke: var(--success); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1.5s ease; }
+.circle-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+.circle-pct { font-family: 'Nunito', sans-serif; font-size: 1.05rem; font-weight: 900; line-height: 1; }
+.circle-lbl { font-size: 0.6rem; color: var(--text-muted); font-weight: 500; }
+
+/* ADMIN TABS */
+.tab-bar { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+.tab-btn { padding: 8px 16px; border-radius: 30px; font-size: 0.8rem; font-weight: 600; cursor: pointer; border: 2px solid var(--border); background: var(--card); color: var(--text-muted); transition: all 0.2s; }
+.tab-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tab-btn:hover:not(.active) { border-color: var(--primary); color: var(--primary); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* OVERDUE */
+.overdue-list .overdue-item { background: var(--danger-light); border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+.overdue-item .oi-icon { font-size: 1.1rem; flex-shrink: 0; }
+.overdue-item .oi-text { flex: 1; font-size: 0.8rem; font-weight: 600; color: var(--danger); }
+.overdue-item .oi-sub { font-size: 0.7rem; color: #ef4444; opacity: 0.8; margin-top: 2px; }
+.overdue-item .oi-days { font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 900; color: var(--danger); flex-shrink: 0; }
+
+/* SECTION TITLE */
+.section-title { font-family: 'Nunito', sans-serif; font-size: 1rem; font-weight: 800; margin-bottom: 12px; color: var(--text); }
+.empty-state { text-align: center; padding: 36px 18px; color: var(--text-muted); }
+.empty-state .icon { font-size: 2.4rem; margin-bottom: 7px; }
+.empty-state p { font-size: 0.83rem; }
+
+/* ASSIGNMENT CARD */
+.assignment-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 12px; }
+.assignment-card .ac-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'Nunito', sans-serif; font-size: 0.8rem; font-weight: 900; color: #fff; flex-shrink: 0; overflow: hidden; }
+.assignment-card .ac-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.assignment-card .ac-body { flex: 1; }
+.assignment-card .ac-name { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+.assignment-card .ac-detail { font-size: 0.75rem; color: var(--text-muted); margin-top: 3px; }
+.assignment-card .ac-date { font-size: 0.72rem; background: var(--primary-light); color: var(--primary-dark); padding: 2px 9px; border-radius: 20px; font-weight: 600; }
+.assignment-card .ac-delete { background: none; border: none; color: #cbd5e1; cursor: pointer; font-size: 0.9rem; transition: color 0.2s; }
+.assignment-card .ac-delete:hover { color: var(--danger); }
+
+/* CALENDAR */
+.calendar-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 18px; }
+.calendar-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg); }
+.calendar-header h3 { font-family: 'Nunito', sans-serif; font-size: 0.95rem; font-weight: 800; }
+.cal-nav { display: flex; align-items: center; gap: 10px; }
+.cal-nav button { background: none; border: 1.5px solid var(--border); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+.cal-nav button:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary-dark); }
+.cal-month-label { font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.92rem; min-width: 130px; text-align: center; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-day-name { padding: 8px 4px; text-align: center; font-size: 0.65rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; background: var(--bg); border-bottom: 1px solid var(--border); }
+.cal-day { padding: 7px 4px; min-height: 60px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; position: relative; }
+.cal-day:nth-child(7n) { border-right: none; }
+.cal-day:hover { background: #f8fafc; }
+.cal-day.other-month { opacity: 0.3; }
+.cal-day.today { background: var(--primary-light); }
+.cal-day.selected { background: #dbeafe; outline: 2px solid var(--primary); }
+.cal-day-num { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 3px; padding: 0 3px; }
+.cal-day.today .cal-day-num { color: var(--primary-dark); font-weight: 900; }
+.cal-dots { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 3px; }
+.cal-dot { width: 7px; height: 7px; border-radius: 50%; }
+.cal-dot.done { background: var(--success); }
+.cal-dot.pending { background: var(--danger); }
+.cal-day-detail { padding: 14px 18px; border-top: 1px solid var(--border); background: #f8fafc; display: none; }
+.cal-day-detail.open { display: block; }
+.cal-detail-title { font-family: 'Nunito', sans-serif; font-size: 0.85rem; font-weight: 800; margin-bottom: 10px; color: var(--text); }
+.cal-task-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; margin-bottom: 4px; font-size: 0.78rem; }
+.cal-task-row.done-row { background: var(--success-light); color: #16a34a; }
+.cal-task-row.pending-row { background: var(--danger-light); color: #dc2626; }
+.cal-task-icon { flex-shrink: 0; font-size: 0.85rem; }
+.cal-task-info { flex: 1; }
+.cal-task-name { font-weight: 600; }
+.cal-task-meta { font-size: 0.68rem; opacity: 0.8; margin-top: 1px; }
+.room-freq-badge { font-size: 0.65rem; padding: 2px 7px; border-radius: 20px; background: var(--purple-light); color: var(--purple); font-weight: 600; cursor: pointer; }
+.room-freq-badge:hover { background: var(--purple); color: #fff; }
+.admin-cal-person-select { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.person-cal-btn { padding: 6px 14px; border-radius: 20px; border: 2px solid var(--border); background: var(--card); cursor: pointer; font-size: 0.78rem; font-weight: 600; transition: all 0.2s; }
+.person-cal-btn.active { color: #fff; border-color: transparent; }
+.person-cal-btn:hover { border-color: var(--primary); }
+
+/* SETTINGS */
+.settings-section { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+.settings-section h3 { font-family: 'Nunito', sans-serif; font-size: 0.95rem; font-weight: 800; margin-bottom: 16px; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+
+/* MOBILE */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main { margin-left: 0; }
+  .hamburger { display: block; }
+  .dash-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 99; }
+  .sidebar-overlay.open { display: block; }
+  .calendar-grid { grid-template-columns: repeat(7, 1fr); }
+  .cal-day { min-height: 44px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+<div id="floorDoneToast" class="floor-done-toast"></div>
+
+<!-- CELEBRATION OVERLAY -->
+<div class="celebration-overlay" id="celebrationOverlay">
+  <div class="celebration-stars" id="celebStars"></div>
+  <div class="celebration-content">
+    <div class="celebration-emoji-row">🎉✨🏆✨🎉</div>
+    <div class="celebration-dorm-name" id="celebDormName"></div>
+    <div class="celebration-title">YURT TAMAMEN TEMİZ!</div>
+    <div class="celebration-sub">Tüm görevler tamamlandı.<br>Harika iş çıkardınız! 👏</div>
+    <button class="celebration-close" onclick="hideCelebration()">🎊 Teşekkürler!</button>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <span class="icon">🧹</span>
+      <h1 id="loginTitle">TEMİZLİK TAKİP SİSTEMİ</h1>
+      <p>Yönetim Paneli — Giriş Yapın</p>
+    </div>
+    <div class="login-form">
+      <div class="fg"><label>Kullanıcı Adı</label><input type="text" id="loginUser" placeholder="Kullanıcı adı..." autocomplete="username"></div>
+      <div class="fg"><label>Şifre</label><input type="password" id="loginPass" placeholder="Şifre..." autocomplete="current-password"></div>
+      <button class="login-btn" onclick="doLogin()">Giriş Yap</button>
+      <div class="login-error" id="loginError">❌ Kullanıcı adı veya şifre hatalı.</div>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen">
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="icon-wrap">🧹</div>
+      <h1 id="sidebarDormName">TEMİZLİK TAKİBİ</h1>
+      <span>Yönetim Sistemi</span>
+    </div>
+    <div class="user-pill">
+      <div class="user-pill-avatar" id="pillAvatar" style="background:#0ea5e9">A</div>
+      <div>
+        <div class="user-pill-name" id="pillName">Admin</div>
+        <div class="user-pill-role" id="pillRole">Yönetici</div>
+      </div>
+      <button class="user-pill-logout" onclick="doLogout()" title="Çıkış">⎋ Çık</button>
+    </div>
+    <nav id="sidebarNav"></nav>
+    <div class="sidebar-footer"><p>v4.0 • Temizlik Takip Sistemi</p></div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <h2 id="topbarTitle">Dashboard</h2>
+      <div class="topbar-date" id="topbarDate"></div>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="view" id="view-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card blue"><div class="label">Toplam Görev</div><div class="value" id="stat-total" style="color:var(--primary)">0</div><div class="sub">Tüm katlarda</div></div>
+          <div class="stat-card green"><div class="label">Tamamlanan</div><div class="value" id="stat-done" style="color:var(--success)">0</div><div class="sub">Bugün aktif</div></div>
+          <div class="stat-card red"><div class="label">Süresi Geçen</div><div class="value" id="stat-overdue" style="color:var(--danger)">0</div><div class="sub">Yenilenmesi gereken</div></div>
+          <div class="stat-card orange"><div class="label">Genel Yüzde</div><div class="value" id="stat-pct" style="color:var(--warning)">0%</div><div class="sub">Tamamlanma</div></div>
+        </div>
+        <div id="overdueAlerts"></div>
+        <div class="dash-grid">
+          <div class="card">
+            <div class="card-header"><h3>🏢 Kat Bazlı Tamamlanma</h3></div>
+            <div class="card-body" id="floorProgressList"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>📈 Genel Durum</h3></div>
+            <div class="card-body">
+              <div class="circle-wrap">
+                <div class="circle-chart">
+                  <svg viewBox="0 0 100 100" width="95" height="95">
+                    <circle class="track" cx="50" cy="50" r="42"/>
+                    <circle class="fill" id="dashCircle" cx="50" cy="50" r="42" stroke-dasharray="263.9" stroke-dashoffset="263.9"/>
+                  </svg>
+                  <div class="circle-center"><span class="circle-pct" id="dashCirclePct">0%</span><span class="circle-lbl">Tamamlandı</span></div>
+                </div>
+              </div>
+              <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px" id="personnelStatMini"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>🕒 Son Aktiviteler</h3><button class="btn btn-sm" onclick="clearActivity()" style="background:var(--border);color:var(--text-muted)">Temizle</button></div>
+          <div class="card-body"><div id="activityList"><div class="empty-state"><div class="icon">📭</div><p>Henüz aktivite yok.</p></div></div></div>
+        </div>
+      </div>
+
+      <!-- FLOOR VIEW -->
+      <div class="view" id="view-floor">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <div class="floor-summary" style="margin-bottom:0;flex:1">
+            <div class="floor-summary-card"><span class="num" id="fsTotal" style="color:var(--primary)">0</span><span class="lbl">Toplam Görev</span></div>
+            <div class="floor-summary-card"><span class="num" id="fsDone" style="color:var(--success)">0</span><span class="lbl">Tamamlanan</span></div>
+            <div class="floor-summary-card"><span class="num" id="fsPending" style="color:var(--danger)">0</span><span class="lbl">Bekleyen</span></div>
+            <div class="floor-summary-card"><span class="num" id="fsPct" style="color:var(--warning)">0%</span><span class="lbl">Tamamlanma</span></div>
+          </div>
+          <div id="floorBulkAssignBtn" style="display:none">
+            <button class="btn btn-purple" onclick="openBulkAssignModal('floor', state.currentFloor, '')" style="white-space:nowrap">👥 Tüm Kata Personel Ata</button>
+          </div>
+        </div>
+        <div id="roomSections"></div>
+      </div>
+
+      <!-- PERSONNEL VIEW -->
+      <div class="view" id="view-personnel">
+        <div class="add-form">
+          <h3>➕ Yeni Personel Ekle</h3>
+          <div class="form-row">
+            <div class="form-group"><label>Ad Soyad</label><input type="text" id="newPersonName" placeholder="Ad Soyad..."></div>
+            <div class="form-group"><label>Görev</label><input type="text" id="newPersonRole" placeholder="Temizlik Görevlisi..."></div>
+            <div class="form-group"><label>Şifre (opsiyonel)</label><input type="text" id="newPersonPass" placeholder="Boş = ad şifresi"></div>
+            <div class="form-group"><label>Fotoğraf</label><input type="file" id="newPersonPhoto" accept="image/*" style="padding:6px;font-size:0.78rem"></div>
+            <button class="btn btn-primary" onclick="addPersonnel()">Ekle</button>
+          </div>
+        </div>
+        <div class="section-title">👤 Personel Listesi</div>
+        <div class="personnel-grid" id="personnelGrid"></div>
+      </div>
+
+      <!-- ADMIN PANEL -->
+      <div class="view" id="view-admin">
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchAdminTab('assignments',this)">📋 Atamalar</button>
+          <button class="tab-btn" onclick="switchAdminTab('taskEdit',this)">✏️ Görev Düzenle</button>
+          <button class="tab-btn" onclick="switchAdminTab('calendar',this)">📅 Takvim</button>
+          <button class="tab-btn" onclick="switchAdminTab('leaderboard',this)">🏆 Sıralama</button>
+          <button class="tab-btn" onclick="switchAdminTab('reports',this)">📊 Raporlar</button>
+          <button class="tab-btn" onclick="switchAdminTab('records',this)">🗂️ Kayıtlar</button>
+          <button class="tab-btn" onclick="switchAdminTab('settings',this)">⚙️ Ayarlar</button>
+        </div>
+
+        <!-- ASSIGNMENTS -->
+        <div class="tab-panel active" id="tab-assignments">
+          <div class="add-form">
+            <h3>➕ Yeni Görev Ataması</h3>
+            <div class="form-row" style="align-items:flex-start">
+              <div class="form-group" style="min-width:200px;max-width:260px">
+                <label>Personel <span id="assignPersonCount" style="color:var(--primary);font-weight:700"></span></label>
+                <div id="assignPersonList" style="border:1.5px solid var(--border);border-radius:8px;background:#fff;max-height:180px;overflow-y:auto;padding:6px 8px;display:flex;flex-direction:column;gap:3px">
+                  <div style="color:var(--text-muted);font-size:0.78rem;padding:4px">Personel yükleniyor...</div>
+                </div>
+                <div style="display:flex;gap:6px;margin-top:4px">
+                  <button class="btn btn-sm" style="background:var(--primary-light);color:var(--primary-dark);font-size:0.7rem" onclick="selectAllPersonnel()">Tümünü Seç</button>
+                  <button class="btn btn-sm" style="background:var(--border);color:var(--text-muted);font-size:0.7rem" onclick="clearAllPersonnel()">Temizle</button>
+                </div>
+              </div>
+              <div class="form-group"><label>Atama Türü</label>
+                <select id="assignType" onchange="updateAssignTypeUI()">
+                  <option value="floor">🏢 Kat</option>
+                  <option value="room">🏠 Oda</option>
+                  <option value="task">✅ Tekil Görev</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Kat</label>
+                <select id="assignFloor" onchange="updateAssignRoom(); updateAssignTask();">
+                  <option>KAZAN DAİRESİ</option><option>GİRİŞ KATI</option><option>1. KAT</option>
+                  <option>2. KAT</option><option>3. KAT</option><option>YEMEKHANE KATI</option><option>MERDİVENLER</option>
+                </select>
+              </div>
+              <div class="form-group" id="assignRoomGroup"><label>Oda</label><select id="assignRoom" onchange="updateAssignTask()"><option value="">Tüm Kat</option></select></div>
+              <div class="form-group" id="assignTaskGroup" style="display:none"><label>Görev</label><select id="assignTask"><option value="">Seçin...</option></select></div>
+              <div class="form-group"><label>Tarih</label><input type="date" id="assignDate"></div>
+              <div class="form-group"><label>Not</label><input type="text" id="assignNote" placeholder="Açıklama..."></div>
+              <button class="btn btn-primary" onclick="addAssignment()">Ata</button>
+            </div>
+          </div>
+          <div class="section-title">📋 Aktif Atamalar</div>
+          <div id="assignmentList"></div>
+        </div>
+
+        <!-- TASK EDIT -->
+        <div class="tab-panel" id="tab-taskEdit">
+          <div class="add-form">
+            <h3>➕ Yeni Görev Ekle</h3>
+            <div class="form-row">
+              <div class="form-group"><label>Kat</label>
+                <select id="newTaskFloor" onchange="updateNewTaskRoom()">
+                  <option>KAZAN DAİRESİ</option><option>GİRİŞ KATI</option><option>1. KAT</option>
+                  <option>2. KAT</option><option>3. KAT</option><option>YEMEKHANE KATI</option><option>MERDİVENLER</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Oda</label><select id="newTaskRoom"></select></div>
+              <div class="form-group" style="min-width:200px"><label>Görev Adı</label><input type="text" id="newTaskName" placeholder="Görev adı..."></div>
+              <div class="form-group"><label>Yenileme (Gün)</label><input type="number" id="newTaskFreq" placeholder="1" min="1" value="1"></div>
+              <button class="btn btn-primary" onclick="addCustomTask()">Ekle</button>
+            </div>
+          </div>
+          <div class="section-title">✏️ Görev Listesi & Yenileme Süreleri</div>
+          <div id="taskEditList"></div>
+        </div>
+
+        <!-- CALENDAR -->
+        <div class="tab-panel" id="tab-calendar">
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-header"><h3>📅 Personel Takvimi</h3></div>
+            <div class="card-body"><div class="admin-cal-person-select" id="adminCalPersonBtns"></div></div>
+          </div>
+          <div id="adminCalendarWrap"></div>
+        </div>
+
+        <!-- LEADERBOARD -->
+        <div class="tab-panel" id="tab-leaderboard">
+          <div class="card">
+            <div class="card-header">
+              <h3>🏆 Puan Sıralaması</h3>
+              <span style="font-size:0.75rem;color:var(--text-muted)">Her görev = 1 puan</span>
+            </div>
+            <div class="leaderboard-wrap" id="leaderboardList"></div>
+          </div>
+        </div>
+
+        <!-- REPORTS -->
+        <div class="tab-panel" id="tab-reports"><div id="personnelReports"></div></div>
+
+        <!-- RECORDS -->
+        <div class="tab-panel" id="tab-records">
+          <div class="card">
+            <div class="card-header">
+              <h3>📋 Tüm Kayıtlar</h3>
+              <div style="display:flex;gap:8px">
+                <select id="recFilterPerson" onchange="renderRecords()" style="font-size:0.78rem;padding:4px 8px;border-radius:8px;border:1px solid var(--border)">
+                  <option value="">Tüm Personel</option>
+                </select>
+                <button class="btn btn-sm btn-danger" onclick="clearRecords()">Temizle</button>
+              </div>
+            </div>
+            <div class="records-table-wrap" style="padding:0">
+              <table>
+                <thead><tr><th>#</th><th>Tarih & Saat</th><th>Personel</th><th>Kat / Oda</th><th>Görev</th><th>Durum</th></tr></thead>
+                <tbody id="recordsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SETTINGS -->
+        <div class="tab-panel" id="tab-settings">
+          <div class="settings-section">
+            <h3>🏠 Yurt Bilgileri</h3>
+            <div class="form-row" style="align-items:flex-end">
+              <div class="form-group" style="max-width:320px">
+                <label>Yurt Adı</label>
+                <input type="text" id="settingsDormName" placeholder="Örn: YAZICIZADE">
+              </div>
+              <button class="btn btn-primary" onclick="saveDormName()">Kaydet</button>
+            </div>
+            <p style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">Bu isim sistemin her yerinde "(Ad) YURDU TEMİZLİK TAKİBİ" olarak görünür.</p>
+          </div>
+          <div class="settings-section">
+            <h3>🔑 Yönetici Bilgileri</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+              <div><div style="font-size:0.72rem;color:var(--text-muted);font-weight:600;margin-bottom:4px">KULLANICI ADI</div><div style="font-weight:700">YAZICIZADE</div></div>
+              <div><div style="font-size:0.72rem;color:var(--text-muted);font-weight:600;margin-bottom:4px">ŞİFRE</div><div style="font-weight:700">1453</div></div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h3>🗑️ Sistem Sıfırlama</h3>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-danger" onclick="resetTasks()">Görevleri Sıfırla</button>
+              <button class="btn btn-danger" onclick="resetPoints()">Puanları Sıfırla</button>
+              <button class="btn btn-danger" onclick="clearRecords()">Kayıtları Temizle</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MY TASKS (Personnel) -->
+      <div class="view" id="view-mytasks">
+        <div class="floor-summary">
+          <div class="floor-summary-card"><span class="num" id="myTotal" style="color:var(--primary)">0</span><span class="lbl">Atanan</span></div>
+          <div class="floor-summary-card"><span class="num" id="myDone" style="color:var(--success)">0</span><span class="lbl">Tamamlanan</span></div>
+          <div class="floor-summary-card"><span class="num" id="myPending" style="color:var(--danger)">0</span><span class="lbl">Bekleyen</span></div>
+          <div class="floor-summary-card"><span class="num" id="myPoints" style="color:var(--gold)">0</span><span class="lbl">⭐ Puan</span></div>
+        </div>
+        <div id="myTasksList"></div>
+      </div>
+
+      <!-- MY CALENDAR (Personnel) -->
+      <div class="view" id="view-mycalendar">
+        <div id="myCalendarWrap"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Assign Personnel to task -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h3>👤 Personel Ata</h3>
+    <p>Aşağıdaki göreve personel atayın:</p>
+    <div class="modal-task-name" id="modalTaskName"></div>
+    <ul class="personnel-list-modal" id="modalPersonnelList"></ul>
+    <div class="modal-btns">
+      <button class="btn" style="background:var(--border);color:var(--text-muted)" onclick="closeModal()">İptal</button>
+      <button class="btn btn-primary" onclick="confirmAssign()">Ata</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Edit task frequency -->
+<div class="modal-overlay" id="freqModalOverlay">
+  <div class="modal">
+    <h3>⏱️ Yenileme Süresi</h3>
+    <p>Bu görevin ayarlarını yapın:</p>
+    <div class="modal-task-name" id="freqModalTaskName"></div>
+    <div class="form-group" style="margin-bottom:16px">
+      <label>Yenileme Süresi (Gün)</label>
+      <input type="number" id="freqInput" min="1" value="1">
+    </div>
+    <div class="form-group" style="margin-bottom:16px">
+      <label>Görev Adını Düzenle</label>
+      <input type="text" id="taskNameInput" placeholder="Görev adı...">
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-danger btn-sm" onclick="deleteTask()" style="margin-right:auto">Görevi Sil</button>
+      <button class="btn" style="background:var(--border);color:var(--text-muted)" onclick="closeFreqModal()">İptal</button>
+      <button class="btn btn-primary" onclick="confirmFreq()">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Room frequency -->
+<div class="modal-overlay" id="roomFreqModalOverlay">
+  <div class="modal">
+    <h3>🏠 Oda Yenileme Süresi</h3>
+    <p>Bu odanın tüm görevleri için varsayılan yenileme süresi:</p>
+    <div class="modal-task-name" id="roomFreqModalName"></div>
+    <div class="form-group" style="margin-bottom:16px">
+      <label>Yenileme Süresi (Gün)</label>
+      <input type="number" id="roomFreqInput" min="1" value="1">
+    </div>
+    <p style="font-size:0.75rem;color:var(--warning);background:var(--warning-light);padding:8px 11px;border-radius:8px;margin-bottom:14px">⚠️ Bu işlem odanın tüm görevlerini günceller.</p>
+    <div class="modal-btns">
+      <button class="btn" style="background:var(--border);color:var(--text-muted)" onclick="closeRoomFreqModal()">İptal</button>
+      <button class="btn btn-primary" onclick="confirmRoomFreq()">Tümüne Uygula</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Bulk Personnel Assign (Oda/Kat) -->
+<div class="modal-overlay" id="bulkAssignModalOverlay">
+  <div class="modal" style="max-width:460px">
+    <h3>👥 Toplu Personel Ata</h3>
+    <p id="bulkAssignModalDesc" style="margin-bottom:10px">Seçilen oda/kat için tüm görevlere personel atayın:</p>
+    <div class="modal-task-name" id="bulkAssignModalName" style="margin-bottom:12px"></div>
+    <div style="display:flex;gap:6px;margin-bottom:8px">
+      <button class="btn btn-sm" style="background:var(--primary-light);color:var(--primary-dark);font-size:0.72rem" onclick="bulkSelectAll()">Tümünü Seç</button>
+      <button class="btn btn-sm" style="background:var(--border);color:var(--text-muted);font-size:0.72rem" onclick="bulkClearAll()">Temizle</button>
+    </div>
+    <ul class="personnel-list-modal" id="bulkAssignPersonnelList" style="max-height:260px;overflow-y:auto"></ul>
+    <p style="font-size:0.73rem;color:var(--text-muted);background:var(--bg);padding:7px 10px;border-radius:8px;margin-bottom:14px">
+      ℹ️ Seçilen personeller bu oda/katın tüm görevlerine birlikte atanır. Her göreve tek personel atanacaksa sırayla atama yapın.
+    </p>
+    <div class="modal-btns">
+      <button class="btn" style="background:var(--border);color:var(--text-muted)" onclick="closeBulkAssignModal()">İptal</button>
+      <button class="btn btn-primary" onclick="confirmBulkAssign()">✅ Tümüne Ata</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== FLOOR DATA ====================
+const FLOOR_DATA = {
+  'KAZAN DAİRESİ': { rooms: { 'Kazan Dairesi': ['KAZAN DAİRESİ BOŞALTILDIMI'] } },
+  'GİRİŞ KATI': { rooms: { 'Giriş': ['GİRİŞ VE KAPININ YIKANMASI','GİRİŞ HOLÜ SÜPÜRÜLMESİ','AYAKKABI DOLABININ SİLİNMESİ','İÇ KAPININ SİLİNMESİ','AYNALARIN SİLİNMESİ','GİRİŞ ÇÖPLERİNİN DÖKÜLMESİ','GİRİŞ MERDİVENLERİNİN BOŞALTILMASI'] } },
+  '1. KAT': { rooms: {
+    'Mescid': ['MESCİDİN SÜPÜRÜLMESİ','MESCİD MASALARIN SİLİNMESİ','KÜTÜPHANENİN DÜZENLENMESİ','KÜTÜPHANENİN SİLİNMESİ','MESCİD ÇÖPÜNÜN BOŞALTILMASI','MESCİD CAMININ SİLİNMESİ','MESCİD PERDELERİNİN KONTROL EDİLMESİ','MESCİD BALKONUNUN DÜZENLENMESİ'],
+    'Revir': ['REVİR YATAĞININ DÜZENLENMESİ','REVİRİN SÜPÜRÜLMESİ','REVİRİN TOZU ALINMASI','REVİRİN CAMI SİLİNMESİ','REVİR BALKONUNUN YIKANMASI','REVİR DOLAPLARININ KONTROLÜ','REVİR ÇÖPÜNÜN BOŞALTILMASI','REVİRE PASPAS ÇEKİLMESİ'],
+    'Müdüriyet': ['MÜDÜRİYET SÜPÜRÜLMESİ','MÜDÜRİYET ÇÖPLERİNİN BOŞALTILMASI','MÜDÜRİYETE PASPAS ÇEKİLMESİ','MÜDÜRİYET CAMI SİLİNMESİ','AKVARYUM SUYUNUN KONTROLÜ','ŞEKER VE KOLONYA KONTROLÜ','TAKVİM KONTROLÜ','MÜDÜRİYET DOLAPLARININ KONTOLÜ','MÜDÜRİYET TOZUNUN ALINMASI'],
+    'Çayhane': ['ÇAYHANE SÜPÜRÜLMESİ','ÇAYHANE PASPAS ÇEKİLMESİ','DOLAPLARIN DÜZENLENMESİ','ÇAYHANE ÇÖPÜNÜN BOŞALTILMASI','ÇAYHANE HAVALANDIRMASI BOŞLUĞUNUN TEMİZLENMESİ','ÇAYCININ TEMİZLENMESİ','ÇAYHANE MALZEMELERİN KONTROLÜ'],
+    'Tuvalet (Normal)': ['TUVALET KAĞITLARI VE KAĞIT HAVLULARIN TAKİBİ','TUVALETLERİN TEMİZLENMESİ','TUVALET HOLÜNÜN TEMİZLENMESİ','TUVALET AYNANIN TEMİZLENMESİ','TUVALET SABUNLARININ DOLDURULMASI'],
+    'Tuvalet (Engelli)': ['ENGELLİ TUVALET KAĞITLARI VE KAĞIT HAVLULARIN TAKİBİ','ENGELLİ TUVALETLERİN TEMİZLENMESİ','ENGELLİ TUVALET HOLÜNÜN TEMİZLENMESİ','ENGELLİ TUVALET AYNANIN TEMİZLENMESİ','ENGELLİ TUVALET SABUNLARININ DOLDURULMASI'],
+    'Hol': ['HOLÜN SÜPÜRÜLMESİ','HOLÜN TOZUNUN ALINMASI','HOLÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN BOŞALTILAMASI'],
+    'Malzeme Odası': ['DEPODAKİ MALZEME DOLABININ DÜZENLENMESİ','TEMİZLİK DOLABININ DÜZENLENMESİ','MALZEME ODASININ SÜPÜRÜLMESİ','MALZEME ODASININ PASPASLANMASI']
+  }},
+  '2. KAT': { rooms: {
+    'Yatakhane 1': ['YATAKHANE 1 SÜPÜRÜLMESİ','YATAKHANE 1 PASPASLANMASI','YATAKHANE 1 TOZ ALINMASI','YATAKHANE 1 NEVRESİM KONTROLÜ','YATAKHANE 1 ÇÖP BOŞALTILMASI','YATAKHANE 1 CAM SİLİNMESİ','YATAKHANE 1 DOLAP KONTROLÜ','YATAKHANE 1 BALKON KONTROLÜ'],
+    'Yatakhane 2': ['YATAKHANE 2 SÜPÜRÜLMESİ','YATAKHANE 2 PASPASLANMASI','YATAKHANE 2 TOZ ALINMASI','YATAKHANE 2 NEVRESİM KONTROLÜ','YATAKHANE 2 ÇÖP BOŞALTILMASI','YATAKHANE 2 CAM SİLİNMESİ','YATAKHANE 2 DOLAP KONTROLÜ'],
+    'Yatakhane 3': ['YATAKHANE 3 SÜPÜRÜLMESİ','YATAKHANE 3 PASPASLANMASI','YATAKHANE 3 TOZ ALINMASI','YATAKHANE 3 NEVRESİM KONTROLÜ','YATAKHANE 3 ÇÖP BOŞALTILMASI','YATAKHANE 3 CAM SİLİNMESİ','YATAKHANE 3 DOLAP KONTROLÜ'],
+    'Çamaşırhane': ['ÇAMAŞIRHANE YIKANMASI','ÇAMAŞIRHANE ÇÖP BOŞALTILMASI','BANYO DÜZENLENMESİ','ÇAMAŞIRHANE FAZLA MALZEMELERİN BOŞALTILMASI','ÇAMAŞIRHANE TOZ ALINMASI'],
+    'Tuvalet': ['TUVALET KAĞITLARI VE KAĞIT HAVLULARIN TAKİBİ','TUVALETLERİN TEMİZLENMESİ','TUVALET HOLÜNÜN TEMİZLENMESİ','TUVALET AYNANIN TEMİZLENMESİ','TUVALET SABUNLARININ DOLDURULMASI'],
+    'Muhasebe Odası': ['MUHASEBE ODASININ SÜPÜRÜLMESİ','MUHASEBE ODASININ PASPASLANMASI','MUHASEBE ODASININ DÜZENLENMESİ','MUHASEBE ODASI FAZLA MALZEMELERİN BOŞALTILMASI','MUHASEBE ODASI CAM SİLİNMESİ'],
+    'Etüt 1': ['ETÜT 1 SÜPÜRÜLMESİ','ETÜT 1 PASPASLANMASI','ETÜT 1 TOZ ALINMASI','ETÜT 1 ÇÖPLERİN BOŞALTILMASI','ETÜT 1 DOLAPLARIN DÜZENLENMESİ','ETÜT 1 CAMLARIN SİLİNMESİ'],
+    'Hol': ['HOLÜN SÜPÜRÜLMESİ','HOLÜN TOZUNUN ALINMASI','HOLÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN BOŞALTILAMASI']
+  }},
+  '3. KAT': { rooms: {
+    'Yatakhane 4': ['YATAKHANE 4 SÜPÜRÜLMESİ','YATAKHANE 4 PASPASLANMASI','YATAKHANE 4 TOZ ALINMASI','YATAKHANE 4 NEVRESİM KONTROLÜ','YATAKHANE 4 ÇÖP BOŞALTILMASI','YATAKHANE 4 CAM SİLİNMESİ','YATAKHANE 4 DOLAP KONTROLÜ','YATAKHANE 4 BALKON KONTROLÜ'],
+    'Yatakhane 5': ['YATAKHANE 5 SÜPÜRÜLMESİ','YATAKHANE 5 PASPASLANMASI','YATAKHANE 5 TOZ ALINMASI','YATAKHANE 5 NEVRESİM KONTROLÜ','YATAKHANE 5 ÇÖP BOŞALTILMASI','YATAKHANE 5 CAM SİLİNMESİ','YATAKHANE 5 DOLAP KONTROLÜ'],
+    'Yatakhane 6': ['YATAKHANE 6 SÜPÜRÜLMESİ','YATAKHANE 6 PASPASLANMASI','YATAKHANE 6 TOZ ALINMASI','YATAKHANE 6 NEVRESİM KONTROLÜ','YATAKHANE 6 ÇÖP BOŞALTILMASI','YATAKHANE 6 CAM SİLİNMESİ','YATAKHANE 6 DOLAP KONTROLÜ'],
+    'Yatakhane 7': ['YATAKHANE 7 SÜPÜRÜLMESİ','YATAKHANE 7 PASPASLANMASI','YATAKHANE 7 TOZ ALINMASI','YATAKHANE 7 NEVRESİM KONTROLÜ','YATAKHANE 7 ÇÖP BOŞALTILMASI','YATAKHANE 7 CAM SİLİNMESİ','YATAKHANE 7 DOLAP KONTROLÜ'],
+    'Hol': ['HOLÜN SÜPÜRÜLMESİ','HOLÜN TOZUNUN ALINMASI','HOLÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN PASPASLANMASI','KAÇIŞ HOLÜNÜN BOŞALTILAMASI'],
+    'Oyun Odası': ['OYUN ODASININ SÜPÜRÜLMESİ','OYUN ODASININ PASPASLANMASI','OYUN ODASININ DÜZENLENMESİ','OYUN ODASININ CAMLARI SİLİNMESİ'],
+    'Tuvalet': ['TUVALET KAĞITLARI VE KAĞIT HAVLULARIN TAKİBİ','TUVALETLERİN TEMİZLENMESİ','TUVALET HOLÜNÜN TEMİZLENMESİ','TUVALET AYNANIN TEMİZLENMESİ','TUVALET SABUNLARININ DOLDURULMASI']
+  }},
+  'YEMEKHANE KATI': { rooms: {
+    'Yemekhane': ['YEMEKHANE MASALARININ SİLİNMESİ','YEMEKHANE MASASININ ÖRTÜLERİNİN SERİLMESİ','YEMEKHANE PASPASLANMASI','YEMEKHANE CAMLARININ SİLİNMESİ','YEMEKHANENİN DÜZENLENMESİ','YEMEKHANE TOZLARININ ALINMASI','YEMEKHANE MALZEMELERİNİN KONTROLÜ'],
+    'Lavabo': ['LAVABO SÜPÜRÜLMESİ','LAVABO PASPASLANMASI','LAVABO ÇÖPÜNÜN ATILMASI','TEMİZLİK ODASININ DÜZENLENMESİ','LAVABO MALZEMELERİNİN KONTROLÜ'],
+    'Hol': ['HOL ÇÖPLERİNİN BOŞALTILMASI','HOLÜN SÜPÜRÜLMESİ','HOLÜN PASPASLANMASI','MUTFAK GİRİŞ CAMININ SİLİNMESİ','TABAK KAŞIK DOLABININ DÜZENLENMESİ'],
+    'Mutfak Holü': ['MUTFAK HOLÜ SÜPÜRÜLMESİ','MUTFAK HOLÜ PASPASLANMASI','MUTFAK HOLÜNÜN TOZLARININ ALINMASI','EKMEK DOLABININ DÜZENLENMESİ','ERZAK DOLABININ DÜZENLENMESİ'],
+    'Mutfak': ['MUTFAK SÜPÜRÜLMESİ','MUTFAK PASPASLANMASI','TENCERE DOLABININ DÜZENLENMESİ','BAHARAT DOLABININ DÜZENLENMESİ','LAVABONUN TEMİZLENMESİ','OCAKLARIN TEMİZLENMESİ','MUTFAK CAMININ SİLİNMESİ','MUTFAK ÇÖPÜNÜN BOŞALTILMASI'],
+    'Tuvalet': ['TUVALET KAĞITLARI VE KAĞIT HAVLULARIN TAKİBİ','TUVALETLERİN TEMİZLENMESİ','TUVALET HOLÜNÜN TEMİZLENMESİ','TUVALET AYNANIN TEMİZLENMESİ','TUVALET SABUNLARININ DOLDURULMASI'],
+    'Kiler': ['KİLERİN SÜPÜRÜLMESİ','KİLERİN PASPASLANMASI','KİLERDEKİ MALZEMELERİN TARİH KONTROLÜ']
+  }},
+  'MERDİVENLER': { rooms: { 'Merdivenler': ['KAZAN DAİRESİ MERDİVENLERİ','GİRİŞ KATI MERDİVENLERİ','1. KAT MERDİVENLERİ','2. KAT MERDİVENLERİ','3. KAT MERDİVENLERİ','YEMEKHANE KATI MERDİVENLERİ','YANGIN MERDİVENLERİ'] } }
+};
+
+const COLORS = ['#0ea5e9','#8b5cf6','#ec4899','#f59e0b','#22c55e','#ef4444','#14b8a6','#f97316','#06b6d4','#84cc16'];
+const ADMIN = { username: 'YAZICIZADE', password: '1453' };
+
+// STATE
+let state = {
+  dormName: 'YAZICIZADE',
+  currentUser: null,
+  tasks: {},
+  taskFreq: {},
+  taskNames: {},
+  customTasks: {},
+  personnel: [
+    {id:1, name:'MEHMET AKTÜRK', role:'Temizlik Görevlisi', color:'#0ea5e9', password:'MEHMET', points:0, photo:null},
+    {id:2, name:'RECEP GİRGİN', role:'Temizlik Görevlisi', color:'#8b5cf6', password:'RECEP', points:0, photo:null}
+  ],
+  assignments: [],
+  records: [],
+  activity: [],
+  currentFloor: null,
+  modal: {taskId:null, selected:null},
+  freqModal: {taskId:null},
+  roomFreqModal: {floor:null, room:null},
+  adminTab: 'assignments'
+};
+
+let adminCalState = { person: null, year: null, month: null, selectedDay: null };
+let myCalState = { year: null, month: null, selectedDay: null };
+
+function tid(floor, room, task) { return `${floor}||${room}||${task}`; }
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('temizlik_v4');
+    if(s) {
+      const p = JSON.parse(s);
+      if(p.dormName !== undefined) state.dormName = p.dormName;
+      if(p.tasks) state.tasks = p.tasks;
+      if(p.taskFreq) state.taskFreq = p.taskFreq;
+      if(p.taskNames) state.taskNames = p.taskNames;
+      if(p.customTasks) state.customTasks = p.customTasks;
+      if(p.personnel) state.personnel = p.personnel;
+      if(p.assignments) state.assignments = p.assignments;
+      if(p.records) state.records = p.records;
+      if(p.activity) state.activity = p.activity;
+    }
+    // Migrate old v3 data
+    const old = localStorage.getItem('temizlik_v3');
+    if(old && !s) {
+      const op = JSON.parse(old);
+      if(op.tasks) state.tasks = op.tasks;
+      if(op.taskFreq) state.taskFreq = op.taskFreq;
+      if(op.taskNames) state.taskNames = op.taskNames;
+      if(op.customTasks) state.customTasks = op.customTasks;
+      if(op.personnel) {
+        state.personnel = op.personnel.map(p=>({...p, points:p.points||0, photo:p.photo||null}));
+      }
+      if(op.assignments) state.assignments = op.assignments;
+      if(op.records) state.records = op.records;
+      if(op.activity) state.activity = op.activity;
+      saveState();
+    }
+  } catch(e){ console.warn('State load error:', e); }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('temizlik_v4', JSON.stringify({
+      dormName: state.dormName,
+      tasks: state.tasks, taskFreq: state.taskFreq, taskNames: state.taskNames,
+      customTasks: state.customTasks, personnel: state.personnel,
+      assignments: state.assignments, records: state.records, activity: state.activity
+    }));
+  } catch(e){ console.warn('State save error:', e); }
+}
+
+// ==================== DORM NAME ====================
+function getDormName() { return state.dormName || 'YAZICIZADE'; }
+function updateDormNameUI() {
+  const dn = getDormName();
+  document.getElementById('sidebarDormName').textContent = dn + ' YURDU\nTEMİZLİK TAKİBİ';
+  document.getElementById('loginTitle').textContent = dn + ' YURDU\nTEMİZLİK TAKİBİ';
+  document.getElementById('celebDormName').textContent = dn + ' YURDU';
+  document.title = dn + ' Temizlik Takip';
+  const si = document.getElementById('settingsDormName');
+  if(si) si.value = dn;
+}
+function saveDormName() {
+  const v = document.getElementById('settingsDormName').value.trim().toUpperCase();
+  if(!v) return alert('Yurt adı boş olamaz.');
+  state.dormName = v;
+  saveState();
+  updateDormNameUI();
+  showToast('✅ Yurt adı güncellendi: ' + v);
+}
+
+// ==================== AUTH ====================
+function doLogin() {
+  const user = document.getElementById('loginUser').value.trim().toUpperCase();
+  const pass = document.getElementById('loginPass').value.trim();
+  document.getElementById('loginError').style.display = 'none';
+  if(user === ADMIN.username && pass === ADMIN.password) {
+    state.currentUser = {username: ADMIN.username, name: 'YAZICIZADE', role: 'admin', color: '#0ea5e9'};
+    enterApp(); return;
+  }
+  const person = state.personnel.find(p => {
+    const uname = p.name.split(' ')[0].toUpperCase();
+    const pw = (p.password || p.name.split(' ')[0]).toUpperCase();
+    return (user === uname || user === p.name.toUpperCase()) && pass.toUpperCase() === pw;
+  });
+  if(person) {
+    state.currentUser = {username: person.name, name: person.name, role: 'personnel', color: person.color, id: person.id};
+    enterApp(); return;
+  }
+  document.getElementById('loginError').style.display = 'block';
+}
+document.addEventListener('keydown', e => {
+  if(e.key === 'Enter') {
+    const ls = document.getElementById('loginScreen');
+    if(ls && ls.style.display !== 'none') doLogin();
+  }
+});
+function enterApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').classList.add('visible');
+  document.getElementById('appScreen').style.display = 'flex';
+  const u = state.currentUser;
+  const initials = u.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+  const pillAvatar = document.getElementById('pillAvatar');
+  const person = state.personnel.find(p => p.name === u.name);
+  if(person && person.photo) {
+    pillAvatar.innerHTML = `<img src="${person.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+  } else {
+    pillAvatar.textContent = initials;
+    pillAvatar.style.background = u.color;
+  }
+  document.getElementById('pillName').textContent = u.name;
+  document.getElementById('pillRole').textContent = u.role === 'admin' ? '🔑 Yönetici' : '👷 Personel';
+  document.getElementById('topbarDate').textContent = new Date().toLocaleDateString('tr-TR',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+  updateDormNameUI();
+  buildNav();
+  if(u.role === 'admin') showView('dashboard');
+  else showView('mytasks');
+}
+function doLogout() {
+  state.currentUser = null;
+  document.getElementById('appScreen').classList.remove('visible');
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+}
+
+// ==================== NAV ====================
+function buildNav() {
+  const nav = document.getElementById('sidebarNav');
+  const isAdmin = state.currentUser?.role === 'admin';
+  if(isAdmin) {
+    const overdue = countOverdue();
+    nav.innerHTML = `
+      <div class="nav-label">Genel</div>
+      <button class="nav-item" onclick="showView('dashboard')"><span class="icon">📊</span> Dashboard</button>
+      ${overdue > 0 ? `<button class="nav-item overdue-nav" onclick="showView('dashboard')"><span class="icon">⚠️</span> Süresi Geçenler<span class="badge">${overdue}</span></button>` : ''}
+      <div class="nav-label" style="margin-top:10px">Katlar</div>
+      <button class="nav-item" onclick="showFloor('KAZAN DAİRESİ')"><span class="icon">🔥</span> Kazan Dairesi<span class="badge" id="badge-KAZAN DAİRESİ">-</span></button>
+      <button class="nav-item" onclick="showFloor('GİRİŞ KATI')"><span class="icon">🚪</span> Giriş Katı<span class="badge" id="badge-GİRİŞ KATI">-</span></button>
+      <button class="nav-item" onclick="showFloor('1. KAT')"><span class="icon">1️⃣</span> 1. Kat<span class="badge" id="badge-1. KAT">-</span></button>
+      <button class="nav-item" onclick="showFloor('2. KAT')"><span class="icon">2️⃣</span> 2. Kat<span class="badge" id="badge-2. KAT">-</span></button>
+      <button class="nav-item" onclick="showFloor('3. KAT')"><span class="icon">3️⃣</span> 3. Kat<span class="badge" id="badge-3. KAT">-</span></button>
+      <button class="nav-item" onclick="showFloor('YEMEKHANE KATI')"><span class="icon">🍽️</span> Yemekhane Katı<span class="badge" id="badge-YEMEKHANE KATI">-</span></button>
+      <button class="nav-item" onclick="showFloor('MERDİVENLER')"><span class="icon">🪜</span> Merdivenler<span class="badge" id="badge-MERDİVENLER">-</span></button>
+      <div class="nav-label" style="margin-top:10px">Yönetim</div>
+      <button class="nav-item" onclick="showView('personnel')"><span class="icon">👤</span> Personel</button>
+      <button class="nav-item" onclick="showView('admin')"><span class="icon">⚙️</span> Admin Paneli</button>`;
+    updateAllBadges();
+  } else {
+    nav.innerHTML = `
+      <div class="nav-label">Görevlerim</div>
+      <button class="nav-item" onclick="showView('mytasks')"><span class="icon">✅</span> Görevlerim</button>
+      <button class="nav-item" onclick="showView('mycalendar')"><span class="icon">📅</span> Takvimim</button>`;
+  }
+}
+
+// ==================== TASK SYSTEM ====================
+function getAllTasksForFloor(floor) {
+  const result = {};
+  const rooms = FLOOR_DATA[floor].rooms;
+  for(const [room, tasks] of Object.entries(rooms)) result[room] = [...tasks];
+  for(const [id, ct] of Object.entries(state.customTasks || {})) {
+    if(ct.floor === floor) {
+      if(!result[ct.room]) result[ct.room] = [];
+      if(!result[ct.room].includes(ct.name)) result[ct.room].push(ct.name);
+    }
+  }
+  return result;
+}
+function getTaskFreq(id) { return (state.taskFreq && state.taskFreq[id]) || 1; }
+function isTaskDone(id) {
+  const t = state.tasks[id];
+  if(!t || !t.done) return false;
+  const freq = getTaskFreq(id);
+  if(!t.lastDone) return t.done;
+  return (Date.now() - t.lastDone) / (1000*60*60*24) < freq;
+}
+function isTaskOverdue(id) {
+  const t = state.tasks[id];
+  if(!t || !t.lastDone) return false;
+  return (Date.now() - t.lastDone) / (1000*60*60*24) >= getTaskFreq(id);
+}
+function getDaysSinceDone(id) {
+  const t = state.tasks[id];
+  if(!t || !t.lastDone) return null;
+  return Math.floor((Date.now() - t.lastDone) / (1000*60*60*24));
+}
+function getNextDueDate(id) {
+  const t = state.tasks[id];
+  if(!t || !t.lastDone) return null;
+  return new Date(t.lastDone + getTaskFreq(id) * 86400000);
+}
+function countOverdue() {
+  let n = 0;
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const rooms = getAllTasksForFloor(floor);
+    for(const [room, tasks] of Object.entries(rooms)) {
+      for(const task of tasks) { if(isTaskOverdue(tid(floor,room,task))) n++; }
+    }
+  }
+  return n;
+}
+
+// ==================== STATS ====================
+function getFloorStats(floor) {
+  const rooms = getAllTasksForFloor(floor);
+  let total=0,done=0,overdue=0;
+  for(const [room, tasks] of Object.entries(rooms)) {
+    for(const task of tasks) {
+      const id = tid(floor,room,task);
+      total++;
+      if(isTaskDone(id)) done++;
+      if(isTaskOverdue(id)) overdue++;
+    }
+  }
+  return {total, done, overdue, pct: total?Math.round(done/total*100):0};
+}
+function getGlobalStats() {
+  let total=0,done=0,overdue=0;
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const s = getFloorStats(floor);
+    total+=s.total; done+=s.done; overdue+=s.overdue;
+  }
+  return {total, done, pending:total-done, overdue, pct:total?Math.round(done/total*100):0};
+}
+
+// ==================== CONFETTI & CELEBRATION ====================
+function launchConfetti(duration=3500, count=160) {
+  const canvas = document.getElementById('confettiCanvas');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  canvas.style.display = 'block';
+  const ctx = canvas.getContext('2d');
+  const colors = ['#0ea5e9','#22c55e','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6','#f97316','#fbbf24','#a78bfa'];
+  const pieces = Array.from({length:count}, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height - canvas.height,
+    w: Math.random()*14+4,
+    h: Math.random()*7+3,
+    color: colors[Math.floor(Math.random()*colors.length)],
+    vx: (Math.random()-0.5)*5,
+    vy: Math.random()*5+2,
+    angle: Math.random()*360,
+    spin: (Math.random()-0.5)*10,
+    opacity: 1
+  }));
+  const endTime = Date.now() + duration;
+  function frame() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const now = Date.now();
+    const prog = (now-(endTime-duration))/duration;
+    pieces.forEach(p=>{
+      p.y += p.vy; p.x += p.vx; p.angle += p.spin;
+      if(prog>0.65) p.opacity = Math.max(0,1-(prog-0.65)/0.35);
+      ctx.save();
+      ctx.globalAlpha = p.opacity;
+      ctx.translate(p.x,p.y);
+      ctx.rotate(p.angle*Math.PI/180);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    });
+    if(now < endTime) requestAnimationFrame(frame);
+    else { ctx.clearRect(0,0,canvas.width,canvas.height); canvas.style.display='none'; }
+  }
+  frame();
+}
+
+function showCelebration() {
+  launchConfetti(7000, 280);
+  const overlay = document.getElementById('celebrationOverlay');
+  overlay.classList.add('open');
+  // Create floating stars
+  const stars = document.getElementById('celebStars');
+  stars.innerHTML = '';
+  for(let i=0; i<25; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.textContent = ['⭐','✨','🌟','💫','🎉','🎊'][Math.floor(Math.random()*6)];
+    s.style.left = Math.random()*100+'%';
+    s.style.animationDuration = (Math.random()*3+4)+'s';
+    s.style.animationDelay = (Math.random()*4)+'s';
+    s.style.fontSize = (Math.random()*1.5+0.8)+'rem';
+    stars.appendChild(s);
+  }
+}
+function hideCelebration() {
+  document.getElementById('celebrationOverlay').classList.remove('open');
+}
+
+function showFloorDoneToast(floorName) {
+  const t = document.getElementById('floorDoneToast');
+  t.textContent = `🎉 ${floorName} tamamen temizlendi!`;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3500);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('floorDoneToast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+
+function checkCompletionAfterToggle(floor) {
+  const g = getGlobalStats();
+  if(g.done === g.total && g.total > 0) {
+    setTimeout(()=>showCelebration(), 400);
+    return;
+  }
+  const fs = getFloorStats(floor);
+  if(fs.done === fs.total && fs.total > 0) {
+    launchConfetti(2500, 90);
+    showFloorDoneToast(floor);
+  }
+}
+
+// ==================== VIEWS ====================
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name)?.classList.add('active');
+  const titles = {dashboard:'Dashboard', floor:state.currentFloor||'Kat', personnel:'Personel Yönetimi', admin:'Admin Paneli', mytasks:'Görevlerim', mycalendar:'Takvimim'};
+  document.getElementById('topbarTitle').textContent = titles[name]||name;
+  if(name==='dashboard') updateDashboard();
+  if(name==='personnel') renderPersonnel();
+  if(name==='admin') renderAdmin();
+  if(name==='mytasks') renderMyTasks();
+  if(name==='mycalendar') renderMyCalendar();
+  closeSidebar();
+}
+function showFloor(floor) {
+  state.currentFloor = floor;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-floor').classList.add('active');
+  document.getElementById('topbarTitle').textContent = floor;
+  renderFloor(floor);
+  closeSidebar();
+}
+
+// ==================== DASHBOARD ====================
+function updateDashboard() {
+  const g = getGlobalStats();
+  document.getElementById('stat-total').textContent = g.total;
+  document.getElementById('stat-done').textContent = g.done;
+  document.getElementById('stat-overdue').textContent = g.overdue;
+  document.getElementById('stat-pct').textContent = g.pct+'%';
+  document.getElementById('stat-pct').style.color = g.pct>=80?'var(--success)':g.pct>=40?'var(--warning)':'var(--danger)';
+  document.getElementById('dashCircle').style.strokeDashoffset = 263.9*(1-g.pct/100);
+  document.getElementById('dashCirclePct').textContent = g.pct+'%';
+
+  const list = document.getElementById('floorProgressList');
+  list.innerHTML = Object.keys(FLOOR_DATA).map(floor=>{
+    const s = getFloorStats(floor);
+    const cc = s.pct>=80?'green':s.pct>=40?'orange':'blue';
+    return `<div class="floor-row" onclick="showFloor('${floor}')">
+      <div class="floor-name">${floor}</div>
+      <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill ${cc}" style="width:${s.pct}%"></div></div></div>
+      <div class="floor-pct">${s.pct}%</div>
+    </div>`;
+  }).join('');
+
+  const overdueEl = document.getElementById('overdueAlerts');
+  const oi = [];
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const rooms = getAllTasksForFloor(floor);
+    for(const [room, tasks] of Object.entries(rooms)) {
+      for(const task of tasks) {
+        const id = tid(floor,room,task);
+        if(isTaskOverdue(id)) oi.push({floor,room,task,days:getDaysSinceDone(id)});
+      }
+    }
+  }
+  overdueEl.innerHTML = oi.length > 0 ? `<div class="card" style="margin-bottom:18px;border-color:#fecaca">
+    <div class="card-header" style="background:#fff5f5"><h3>⚠️ Süresi Geçen Görevler (${oi.length})</h3></div>
+    <div class="card-body overdue-list">
+      ${oi.slice(0,5).map(o=>`<div class="overdue-item"><div class="oi-icon">🔴</div>
+        <div class="oi-text">${o.task}<div class="oi-sub">${o.floor} → ${o.room}</div></div>
+        <div class="oi-days">${o.days}g</div></div>`).join('')}
+      ${oi.length>5?`<div style="text-align:center;font-size:0.78rem;color:var(--text-muted);padding:8px">+${oi.length-5} daha...</div>`:''}
+    </div></div>` : '';
+
+  const miniEl = document.getElementById('personnelStatMini');
+  miniEl.innerHTML = state.personnel.map(p => {
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const pts = p.points || 0;
+    return `<div style="background:var(--bg);border-radius:10px;padding:10px;border:1px solid var(--border)">
+      ${p.photo ? `<img src="${p.photo}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-bottom:4px">` :
+        `<span style="font-family:'Nunito',sans-serif;font-size:1rem;font-weight:900;color:${p.color}">${initials}</span>`}
+      <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;font-weight:600">${p.name.split(' ')[0]}</div>
+      <div style="font-size:0.7rem;color:var(--gold);font-weight:800">⭐ ${pts} puan</div>
+    </div>`;
+  }).join('');
+
+  const actEl = document.getElementById('activityList');
+  if(!state.activity.length) {
+    actEl.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Henüz aktivite yok.</p></div>';
+  } else {
+    actEl.innerHTML = [...state.activity].reverse().slice(0,10).map(a=>`
+      <div class="activity-item">
+        <div class="activity-dot ${a.done?'green':a.overdue?'red':'blue'}"></div>
+        <div>
+          <div class="activity-text">${a.done?'✅':'↩️'} <strong style="color:${getPersonColor(a.personnel)}">${a.personnel||'Sistem'}</strong> — ${a.task}</div>
+          <div class="activity-time">${a.time} • ${a.floor}</div>
+        </div>
+      </div>`).join('');
+  }
+  updateAllBadges();
+}
+
+function getPersonDoneCount(name) {
+  let cnt=0;
+  for(const [id,t] of Object.entries(state.tasks)) { if(t.personnel===name && isTaskDone(id)) cnt++; }
+  return cnt;
+}
+function getPersonColor(name) {
+  const p = state.personnel.find(x=>x.name===name);
+  return p ? p.color : 'var(--primary)';
+}
+function clearActivity() { state.activity=[]; saveState(); updateDashboard(); }
+function updateAllBadges() {
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const s = getFloorStats(floor);
+    const el = document.getElementById('badge-'+floor);
+    if(el) el.textContent = s.overdue>0?`⚠️${s.overdue}`:s.total-s.done||'✓';
+  }
+}
+
+// ==================== FLOOR RENDER ====================
+function renderFloor(floor) {
+  const isAdmin = state.currentUser?.role === 'admin';
+  const s = getFloorStats(floor);
+  document.getElementById('fsTotal').textContent = s.total;
+  document.getElementById('fsDone').textContent = s.done;
+  document.getElementById('fsPending').textContent = s.total-s.done;
+  document.getElementById('fsPct').textContent = s.pct+'%';
+  const floorBtn = document.getElementById('floorBulkAssignBtn');
+  if(floorBtn) floorBtn.style.display = isAdmin ? '' : 'none';
+  const container = document.getElementById('roomSections');
+  container.innerHTML = '';
+  const rooms = getAllTasksForFloor(floor);
+  for(const [room, tasks] of Object.entries(rooms)) {
+    const roomDone = tasks.filter(t=>isTaskDone(tid(floor,room,t))).length;
+    const roomPct = tasks.length?Math.round(roomDone/tasks.length*100):0;
+    const sc = roomPct===100?'done':roomPct>0?'partial':'todo';
+    const sl = roomPct===100?'✅ Tamamlandı':roomPct>0?`${roomPct}% Devam`:'❌ Yapılmadı';
+    const bodyId = `rb-${floor}-${room}`.replace(/\s/g,'-').replace(/[^a-zA-Z0-9-]/g,'_');
+    const roomFreqKey = `ROOM||${floor}||${room}`;
+    const roomDefaultFreq = state.taskFreq?.[roomFreqKey] || null;
+    const section = document.createElement('div');
+    section.className = 'room-section';
+    section.innerHTML = `
+      <div class="room-header" onclick="toggleRoom('${bodyId}')">
+        <div class="room-header-left">
+          <span class="room-title">🏠 ${room}</span>
+          <span class="room-progress-mini ${sc}">${sl}</span>
+          ${isAdmin?`<span class="room-freq-badge" onclick="event.stopPropagation();openRoomFreqModal('${esc(floor)}','${esc(room)}')">
+            ${roomDefaultFreq?`⏱ ${roomDefaultFreq}g`:'⏱ Oda Süresi'}</span>`:''}
+          ${isAdmin?`<span onclick="event.stopPropagation();openBulkAssignModal('room','${esc(floor)}','${esc(room)}')" style="font-size:0.7rem;padding:3px 9px;border-radius:20px;background:var(--purple-light);color:var(--purple);font-weight:700;cursor:pointer;transition:background 0.2s;white-space:nowrap" onmouseover="this.style.background='var(--purple)';this.style.color='#fff'" onmouseout="this.style.background='var(--purple-light)';this.style.color='var(--purple)'">👥 Personel Ata</span>`:''}
+        </div>
+        <span style="color:var(--text-muted);font-size:0.78rem">${roomDone}/${tasks.length} ▾</span>
+      </div>
+      <div class="room-body" id="${bodyId}">
+        <ul class="task-list">
+          ${tasks.map(task=>{
+            const id = tid(floor,room,task);
+            const done = isTaskDone(id);
+            const overdue = isTaskOverdue(id);
+            const person = state.tasks[id]?.personnel;
+            const freq = getTaskFreq(id);
+            const days = getDaysSinceDone(id);
+            const dueDate = getNextDueDate(id);
+            const canToggle = isAdmin || (state.currentUser?.name === person);
+            let freqLabel = freq===1?'Her gün':freq===7?'Haftalık':`${freq} günde 1`;
+            let freqClass = overdue?'overdue':(dueDate&&(dueDate-Date.now())<86400000&&!done)?'due-soon':'';
+            const taskDisplayName = (state.taskNames?.[id]) || task;
+            return `<li class="task-item ${overdue&&!done?'overdue-task':''}">
+              <div class="task-check ${done?'checked':''} ${!canToggle?'disabled':''}"
+                onclick="${canToggle?`toggleTask('${esc(id)}','${esc(floor)}','${esc(room)}','${esc(task)}')`:''}"
+              ></div>
+              <span class="task-name ${done?'done-text':''}">${taskDisplayName}</span>
+              <div class="task-meta">
+                ${overdue&&!done?`<span style="font-size:0.62rem;color:var(--danger);font-weight:700">⚠️ ${days}g geçti</span>`:''}
+                ${done&&days!==null?`<span class="task-last-done">${days}g önce</span>`:''}
+                <span class="task-freq ${freqClass}">${freqLabel}</span>
+                ${isAdmin?`<span class="task-personnel ${person?'assigned':''}" onclick="openModal('${esc(id)}','${esc(taskDisplayName)}')">${person||'+ Personel'}</span>
+                <span style="cursor:pointer;font-size:0.78rem;padding:2px 6px;border-radius:6px;background:var(--border);color:var(--text-muted)" onclick="openFreqModal('${esc(id)}','${esc(taskDisplayName)}')">⚙️</span>`
+                :`${person?`<span class="task-personnel assigned">${person}</span>`:''}` }
+              </div>
+            </li>`;
+          }).join('')}
+        </ul>
+      </div>`;
+    container.appendChild(section);
+  }
+}
+
+function esc(s) { return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function toggleRoom(id) {
+  const el = document.getElementById(id);
+  if(el) el.style.display = el.style.display==='none'?'block':'none';
+}
+
+// ==================== TOGGLE TASK ====================
+function toggleTask(id, floor, room, task) {
+  if(!state.tasks[id]) state.tasks[id] = {done:false, personnel:null, lastDone:null, history:[]};
+  const t = state.tasks[id];
+  const nowDone = !isTaskDone(id);
+  if(nowDone) {
+    t.done = true;
+    t.lastDone = Date.now();
+    if(!t.history) t.history = [];
+    t.history.push({by:state.currentUser?.name||'Bilinmiyor', at:new Date().toLocaleString('tr-TR'), floor, room});
+  } else {
+    t.done = false;
+    t.lastDone = null;
+  }
+  const person = t.personnel || state.currentUser?.name;
+  // POINTS
+  if(person) {
+    const pObj = state.personnel.find(p=>p.name===person);
+    if(pObj) {
+      pObj.points = Math.max(0, (pObj.points||0) + (nowDone?1:-1));
+    }
+  }
+  state.activity.push({task, done:nowDone, personnel:person, time:new Date().toLocaleString('tr-TR'), floor});
+  if(state.activity.length>200) state.activity.shift();
+  if(nowDone) {
+    const now = new Date();
+    state.records.push({
+      personnel:person||'Bilinmiyor', floor, room, task,
+      date:now.toLocaleDateString('tr-TR'), time:now.toLocaleString('tr-TR'),
+      timestamp:Date.now(), dateKey:toDateKey(now)
+    });
+  }
+  saveState();
+  if(nowDone) checkCompletionAfterToggle(floor);
+  const floorView = document.getElementById('view-floor');
+  if(floorView && floorView.classList.contains('active')) renderFloor(floor);
+  const myView = document.getElementById('view-mytasks');
+  if(myView && myView.classList.contains('active')) renderMyTasks();
+  updateAllBadges();
+}
+
+function toDateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ==================== ROOM FREQ MODAL ====================
+function openRoomFreqModal(floor, room) {
+  state.roomFreqModal = {floor, room};
+  document.getElementById('roomFreqModalName').textContent = `${floor} → ${room}`;
+  document.getElementById('roomFreqInput').value = state.taskFreq?.[`ROOM||${floor}||${room}`] || 1;
+  document.getElementById('roomFreqModalOverlay').classList.add('open');
+}
+function closeRoomFreqModal() { document.getElementById('roomFreqModalOverlay').classList.remove('open'); }
+function confirmRoomFreq() {
+  const {floor, room} = state.roomFreqModal;
+  const freq = parseInt(document.getElementById('roomFreqInput').value)||1;
+  if(!state.taskFreq) state.taskFreq={};
+  state.taskFreq[`ROOM||${floor}||${room}`] = freq;
+  const rooms = getAllTasksForFloor(floor);
+  if(rooms[room]) rooms[room].forEach(task=>{ state.taskFreq[tid(floor,room,task)] = freq; });
+  saveState(); closeRoomFreqModal();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+}
+
+// ==================== MODAL (Task Personnel) ====================
+function openModal(id, taskName) {
+  state.modal = {taskId:id, selected:state.tasks[id]?.personnel||null};
+  document.getElementById('modalTaskName').textContent = taskName;
+  const list = document.getElementById('modalPersonnelList');
+  list.innerHTML = state.personnel.map(p=>{
+    const imgHtml = p.photo ? `<img src="${p.photo}" style="width:22px;height:22px;border-radius:50%;object-fit:cover">` :
+      `<div style="width:8px;height:8px;border-radius:50%;background:${p.color}"></div>`;
+    return `<li class="${state.modal.selected===p.name?'selected':''}" onclick="selectModalPerson('${esc(p.name)}')">
+      ${imgHtml} ${p.name} — <small style="opacity:0.7">${p.role}</small>
+    </li>`;
+  }).join('') || '<li style="color:var(--text-muted);cursor:default">Personel yok.</li>';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function selectModalPerson(name) {
+  state.modal.selected = state.modal.selected===name?null:name;
+  document.querySelectorAll('.personnel-list-modal li').forEach(li=>{
+    li.classList.toggle('selected', li.textContent.trim().startsWith(name));
+  });
+}
+function confirmAssign() {
+  const id = state.modal.taskId;
+  if(!id) return closeModal();
+  if(!state.tasks[id]) state.tasks[id]={done:false,personnel:null};
+  state.tasks[id].personnel = state.modal.selected;
+  saveState(); closeModal();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+
+// ==================== BULK ASSIGN MODAL ====================
+function openBulkAssignModal(type, floor, room) {
+  state.bulkAssign = {type, floor, room, selected:[]};
+  const nameEl = document.getElementById('bulkAssignModalName');
+  const descEl = document.getElementById('bulkAssignModalDesc');
+  if(type==='floor') {
+    nameEl.textContent = '🏢 ' + floor + ' — Tüm Odalar';
+    descEl.textContent = 'Bu katın tüm odalarındaki tüm görevlere personel atayın:';
+  } else {
+    nameEl.textContent = '🏠 ' + floor + ' → ' + room;
+    descEl.textContent = 'Bu odanın tüm görevlerine personel atayın:';
+  }
+  const list = document.getElementById('bulkAssignPersonnelList');
+  list.innerHTML = state.personnel.map(p => {
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const imgHtml = p.photo
+      ? `<img src="${p.photo}" style="width:22px;height:22px;border-radius:50%;object-fit:cover">`
+      : `<div style="width:22px;height:22px;border-radius:50%;background:${p.color};display:flex;align-items:center;justify-content:center;font-size:0.6rem;font-weight:900;color:#fff">${initials}</div>`;
+    return `<li style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background 0.15s;font-size:0.83rem;font-weight:500;margin-bottom:3px"
+      id="bulk-li-${p.id}"
+      onclick="toggleBulkPerson('${esc(p.name)}',${p.id})">
+      <div style="width:18px;height:18px;border-radius:5px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all 0.15s" id="bulk-cb-${p.id}"></div>
+      ${imgHtml}
+      ${p.name} — <small style="opacity:0.7">${p.role}</small>
+    </li>`;
+  }).join('') || '<li style="color:var(--text-muted);cursor:default">Personel yok.</li>';
+  document.getElementById('bulkAssignModalOverlay').classList.add('open');
+}
+function toggleBulkPerson(name, id) {
+  const idx = state.bulkAssign.selected.indexOf(name);
+  const li = document.getElementById('bulk-li-'+id);
+  const cb = document.getElementById('bulk-cb-'+id);
+  if(idx===-1) {
+    state.bulkAssign.selected.push(name);
+    if(li) li.style.background = 'var(--primary)';
+    if(li) li.style.color = '#fff';
+    if(cb) { cb.style.background='var(--success)'; cb.style.borderColor='var(--success)'; cb.innerHTML='<span style="color:#fff;font-size:0.65rem;font-weight:700">✓</span>'; }
+  } else {
+    state.bulkAssign.selected.splice(idx,1);
+    if(li) li.style.background = '';
+    if(li) li.style.color = '';
+    if(cb) { cb.style.background=''; cb.style.borderColor='var(--border)'; cb.innerHTML=''; }
+  }
+}
+function bulkSelectAll() {
+  state.bulkAssign.selected = state.personnel.map(p=>p.name);
+  state.personnel.forEach(p => {
+    const li = document.getElementById('bulk-li-'+p.id);
+    const cb = document.getElementById('bulk-cb-'+p.id);
+    if(li) { li.style.background='var(--primary)'; li.style.color='#fff'; }
+    if(cb) { cb.style.background='var(--success)'; cb.style.borderColor='var(--success)'; cb.innerHTML='<span style="color:#fff;font-size:0.65rem;font-weight:700">✓</span>'; }
+  });
+}
+function bulkClearAll() {
+  state.bulkAssign.selected = [];
+  state.personnel.forEach(p => {
+    const li = document.getElementById('bulk-li-'+p.id);
+    const cb = document.getElementById('bulk-cb-'+p.id);
+    if(li) { li.style.background=''; li.style.color=''; }
+    if(cb) { cb.style.background=''; cb.style.borderColor='var(--border)'; cb.innerHTML=''; }
+  });
+}
+function confirmBulkAssign() {
+  const {type, floor, room, selected} = state.bulkAssign;
+  if(!selected.length) return alert('En az bir personel secin.');
+  const rooms = getAllTasksForFloor(floor);
+  const targetRooms = type==='floor' ? Object.keys(rooms) : [room];
+  let count = 0;
+  targetRooms.forEach(r => {
+    const tasks = rooms[r] || [];
+    tasks.forEach((task, i) => {
+      const id = tid(floor, r, task);
+      if(!state.tasks[id]) state.tasks[id] = {done:false, personnel:null};
+      // Round-robin: distribute personnel across tasks
+      state.tasks[id].personnel = selected[i % selected.length];
+      count++;
+    });
+  });
+  saveState();
+  closeBulkAssignModal();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+  // Show success toast
+  const toast = document.getElementById('floorDoneToast');
+  toast.textContent = `✅ ${count} göreve ${selected.length} personel atandı!`;
+  toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'), 3000);
+}
+function closeBulkAssignModal() {
+  document.getElementById('bulkAssignModalOverlay').classList.remove('open');
+}
+
+// ==================== FREQ MODAL ====================
+function openFreqModal(id, taskName) {
+  state.freqModal = {taskId:id};
+  document.getElementById('freqModalTaskName').textContent = taskName;
+  document.getElementById('freqInput').value = getTaskFreq(id);
+  document.getElementById('taskNameInput').value = (state.taskNames?.[id]) || taskName;
+  document.getElementById('freqModalOverlay').classList.add('open');
+}
+function closeFreqModal() { document.getElementById('freqModalOverlay').classList.remove('open'); }
+function confirmFreq() {
+  const id = state.freqModal.taskId;
+  const freq = parseInt(document.getElementById('freqInput').value)||1;
+  const newName = document.getElementById('taskNameInput').value.trim();
+  if(!state.taskFreq) state.taskFreq={};
+  state.taskFreq[id] = freq;
+  if(!state.taskNames) state.taskNames={};
+  if(newName) state.taskNames[id] = newName;
+  saveState(); closeFreqModal();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+}
+function deleteTask() {
+  const id = state.freqModal.taskId;
+  if(!confirm('Bu görev silinsin mi?')) return;
+  if(state.customTasks?.[id]) delete state.customTasks[id];
+  if(state.taskNames?.[id]) delete state.taskNames[id];
+  if(state.taskFreq?.[id]) delete state.taskFreq[id];
+  if(state.tasks?.[id]) delete state.tasks[id];
+  saveState(); closeFreqModal();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+}
+
+// ==================== PERSONNEL ====================
+function renderPersonnel() {
+  const grid = document.getElementById('personnelGrid');
+  if(!state.personnel.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">👤</div><p>Personel yok.</p></div>';
+    return;
+  }
+  grid.innerHTML = state.personnel.map(p=>{
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const assigned = Object.values(state.tasks).filter(t=>t.personnel===p.name).length;
+    const pts = p.points || 0;
+    return `<div class="personnel-card">
+      <button class="delete-btn" onclick="deletePersonnel(${p.id})">✕</button>
+      <div class="personnel-photo-wrap" onclick="document.getElementById('photo-input-${p.id}').click()">
+        ${p.photo ? `<img src="${p.photo}" alt="${p.name}">` :
+          `<div class="personnel-avatar" style="background:${p.color};margin-bottom:0;width:100%;height:100%">${initials}</div>`}
+        <div class="personnel-photo-overlay">📷</div>
+      </div>
+      <input type="file" id="photo-input-${p.id}" class="personnel-photo-input" accept="image/*" onchange="handlePhotoUpload(event,${p.id})">
+      <div class="personnel-name">${p.name}</div>
+      <div class="personnel-role">${p.role} • 🔑 ${p.password||p.name.split(' ')[0]}</div>
+      <div class="personnel-stats">
+        <div class="personnel-stat"><span class="n">${assigned}</span><span class="l">Atanan</span></div>
+        <div class="personnel-stat"><span class="n" style="color:var(--success)">${getPersonDoneCount(p.name)}</span><span class="l">Tamamlanan</span></div>
+      </div>
+      <div class="personnel-points-badge">⭐ ${pts} Puan</div>
+    </div>`;
+  }).join('');
+}
+
+function handlePhotoUpload(event, personId) {
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const p = state.personnel.find(x=>x.id===personId);
+    if(p) { p.photo = e.target.result; saveState(); renderPersonnel(); }
+  };
+  reader.readAsDataURL(file);
+}
+
+function addPersonnel() {
+  const name = document.getElementById('newPersonName').value.trim().toUpperCase();
+  const role = document.getElementById('newPersonRole').value.trim() || 'Temizlik Görevlisi';
+  const pass = document.getElementById('newPersonPass').value.trim().toUpperCase() || name.split(' ')[0];
+  if(!name) return alert('Ad Soyad boş bırakılamaz.');
+  const color = COLORS[state.personnel.length % COLORS.length];
+  const newP = {id:Date.now(), name, role, color, password:pass, points:0, photo:null};
+  const photoInput = document.getElementById('newPersonPhoto');
+  const file = photoInput?.files[0];
+  if(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      newP.photo = e.target.result;
+      state.personnel.push(newP);
+      document.getElementById('newPersonName').value='';
+      document.getElementById('newPersonRole').value='';
+      document.getElementById('newPersonPass').value='';
+      photoInput.value='';
+      saveState(); renderPersonnel(); buildNav();
+    };
+    reader.readAsDataURL(file);
+  } else {
+    state.personnel.push(newP);
+    document.getElementById('newPersonName').value='';
+    document.getElementById('newPersonRole').value='';
+    document.getElementById('newPersonPass').value='';
+    saveState(); renderPersonnel(); buildNav();
+  }
+}
+function deletePersonnel(id) {
+  if(!confirm('Bu personeli silmek istiyor musunuz?')) return;
+  state.personnel = state.personnel.filter(p=>p.id!==id);
+  saveState(); renderPersonnel();
+}
+
+// ==================== ADMIN PANEL ====================
+function switchAdminTab(tab, btn) {
+  state.adminTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+tab)?.classList.add('active');
+  if(btn) btn.classList.add('active');
+  renderAdminTab(tab);
+}
+function renderAdmin() {
+  updateAssignTypeUI();
+  updateAssignRoom();
+  updateNewTaskRoom();
+  updateAssignPersonSelects();
+  renderAdminTab(state.adminTab||'assignments');
+  const si = document.getElementById('settingsDormName');
+  if(si) si.value = getDormName();
+}
+function renderAdminTab(tab) {
+  if(tab==='assignments') renderAssignments();
+  if(tab==='taskEdit') renderTaskEdit();
+  if(tab==='calendar') renderAdminCalendar();
+  if(tab==='leaderboard') renderLeaderboard();
+  if(tab==='reports') renderReports();
+  if(tab==='records') renderRecords();
+  if(tab==='settings') { const si=document.getElementById('settingsDormName'); if(si) si.value=getDormName(); }
+}
+function updateAssignPersonSelects() {
+  // recFilterPerson (records tab) — still a single select
+  const recSel = document.getElementById('recFilterPerson');
+  if(recSel) {
+    const prev = recSel.value;
+    recSel.innerHTML = '<option value="">Tüm Personel</option>' + state.personnel.map(p=>`<option>${p.name}</option>`).join('');
+    recSel.value = prev;
+  }
+  // assignPersonList — multi-checkbox list
+  renderAssignPersonList();
+}
+function renderAssignPersonList() {
+  const container = document.getElementById('assignPersonList');
+  if(!container) return;
+  if(!state.personnel.length) {
+    container.innerHTML = '<div style="color:var(--text-muted);font-size:0.78rem;padding:4px">Personel yok.</div>';
+    updateAssignPersonCount();
+    return;
+  }
+  container.innerHTML = state.personnel.map(p => {
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const imgHtml = p.photo
+      ? `<img src="${p.photo}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;flex-shrink:0">`
+      : `<div style="width:20px;height:20px;border-radius:50%;background:${p.color};display:flex;align-items:center;justify-content:center;font-size:0.55rem;font-weight:900;color:#fff;flex-shrink:0">${initials}</div>`;
+    return `<label style="display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:7px;cursor:pointer;transition:background 0.15s;font-size:0.8rem;font-weight:500" onmouseover="this.style.background='var(--primary-light)'" onmouseout="this.style.background=''">
+      <input type="checkbox" name="assignPersonCb" value="${esc(p.name)}" onchange="updateAssignPersonCount()" style="width:15px;height:15px;accent-color:var(--primary);flex-shrink:0">
+      ${imgHtml}
+      <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</span>
+    </label>`;
+  }).join('');
+  updateAssignPersonCount();
+}
+function updateAssignPersonCount() {
+  const checked = document.querySelectorAll('input[name="assignPersonCb"]:checked');
+  const countEl = document.getElementById('assignPersonCount');
+  if(countEl) countEl.textContent = checked.length ? `(${checked.length} secili)` : '';
+}
+function getSelectedPersonnel() {
+  return [...document.querySelectorAll('input[name="assignPersonCb"]:checked')].map(cb=>cb.value);
+}
+function selectAllPersonnel() {
+  document.querySelectorAll('input[name="assignPersonCb"]').forEach(cb=>cb.checked=true);
+  updateAssignPersonCount();
+}
+function clearAllPersonnel() {
+  document.querySelectorAll('input[name="assignPersonCb"]').forEach(cb=>cb.checked=false);
+  updateAssignPersonCount();
+}
+function updateAssignTypeUI() {
+  const type = document.getElementById('assignType')?.value || 'floor';
+  const rg = document.getElementById('assignRoomGroup');
+  const tg = document.getElementById('assignTaskGroup');
+  if(!rg || !tg) return;
+  if(type==='floor') { rg.style.display='none'; tg.style.display='none'; }
+  else if(type==='room') { rg.style.display=''; tg.style.display='none'; }
+  else { rg.style.display=''; tg.style.display=''; }
+  updateAssignRoom(); updateAssignTask();
+}
+function updateAssignRoom() {
+  const floor = document.getElementById('assignFloor')?.value;
+  const sel = document.getElementById('assignRoom');
+  if(!sel||!floor) return;
+  const rooms = Object.keys(FLOOR_DATA[floor]?.rooms||{});
+  sel.innerHTML = '<option value="">Tüm Kat</option>'+rooms.map(r=>`<option>${r}</option>`).join('');
+}
+function updateAssignTask() {
+  const floor = document.getElementById('assignFloor')?.value;
+  const room = document.getElementById('assignRoom')?.value;
+  const sel = document.getElementById('assignTask');
+  if(!sel) return;
+  if(!floor||!room) { sel.innerHTML='<option value="">Önce kat ve oda seçin</option>'; return; }
+  const rooms = getAllTasksForFloor(floor);
+  const tasks = rooms[room] || [];
+  sel.innerHTML = '<option value="">Seçin...</option>'+tasks.map(t=>{
+    const id = tid(floor,room,t);
+    const name = state.taskNames?.[id] || t;
+    return `<option value="${esc(t)}">${name}</option>`;
+  }).join('');
+}
+function updateNewTaskRoom() {
+  const floor = document.getElementById('newTaskFloor')?.value;
+  const sel = document.getElementById('newTaskRoom');
+  if(!sel||!floor) return;
+  const rooms = Object.keys(FLOOR_DATA[floor]?.rooms||{});
+  sel.innerHTML = rooms.map(r=>`<option>${r}</option>`).join('');
+}
+
+// ASSIGNMENTS
+function addAssignment() {
+  const persons = getSelectedPersonnel();
+  const floor = document.getElementById('assignFloor').value;
+  const type = document.getElementById('assignType').value;
+  const room = type==='floor'?'':document.getElementById('assignRoom').value;
+  const task = type==='task'?document.getElementById('assignTask').value:'';
+  const date = document.getElementById('assignDate').value || new Date().toISOString().split('T')[0];
+  const note = document.getElementById('assignNote').value.trim();
+  if(!persons.length) return alert('En az bir personel secin.');
+  persons.forEach(person => {
+    state.assignments.push({id:Date.now()+Math.random(), personName:person, floor, room, task, date, note, type});
+  });
+  document.getElementById('assignNote').value='';
+  saveState(); renderAssignments();
+}
+function renderAssignments() {
+  const el = document.getElementById('assignmentList');
+  if(!state.assignments?.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>Atama yok.</p></div>'; return;
+  }
+  const today = new Date().toISOString().split('T')[0];
+  el.innerHTML = [...state.assignments].reverse().map(a=>{
+    const p = state.personnel.find(x=>x.name===a.personName);
+    const color = p?.color||'#0ea5e9';
+    const initials = a.personName.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const avatarHtml = p?.photo ? `<img src="${p.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` :
+      `<span style="font-family:'Nunito',sans-serif;font-size:0.8rem;font-weight:900;color:#fff">${initials}</span>`;
+    const isToday = a.date===today;
+    const typeLabel = a.task?`Görev: ${a.task}`:a.room?`Oda: ${a.room}`:'Tüm Kat';
+    return `<div class="assignment-card" style="${isToday?'border-color:var(--primary);background:#f0f9ff':''}">
+      <div class="ac-avatar" style="background:${color}">${avatarHtml}</div>
+      <div class="ac-body">
+        <div class="ac-name">${a.personName}</div>
+        <div class="ac-detail">${a.floor} — ${typeLabel}${a.note?' • '+a.note:''}</div>
+      </div>
+      <span class="ac-date">${a.date}${isToday?' 📅 Bugün':''}</span>
+      <button class="ac-delete" onclick="deleteAssignment(${a.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+function deleteAssignment(id) {
+  state.assignments=state.assignments.filter(a=>a.id!==id);
+  saveState(); renderAssignments();
+}
+
+// TASK EDIT
+function addCustomTask() {
+  const floor = document.getElementById('newTaskFloor').value;
+  const room = document.getElementById('newTaskRoom').value;
+  const name = document.getElementById('newTaskName').value.trim().toUpperCase();
+  const freq = parseInt(document.getElementById('newTaskFreq').value)||1;
+  if(!name) return alert('Görev adı boş bırakılamaz.');
+  const id = tid(floor,room,name);
+  if(!state.customTasks) state.customTasks={};
+  state.customTasks[id] = {floor, room, name, freq};
+  if(!state.taskFreq) state.taskFreq={};
+  state.taskFreq[id] = freq;
+  document.getElementById('newTaskName').value='';
+  saveState(); renderTaskEdit();
+}
+function renderTaskEdit() {
+  const el = document.getElementById('taskEditList');
+  let html='';
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const rooms = getAllTasksForFloor(floor);
+    for(const [room, tasks] of Object.entries(rooms)) {
+      const roomFreqKey = `ROOM||${floor}||${room}`;
+      const roomFreq = state.taskFreq?.[roomFreqKey]||null;
+      html+=`<div class="card" style="margin-bottom:12px">
+        <div class="card-header">
+          <h3>📁 ${floor} → ${room}</h3>
+          <span class="room-freq-badge" onclick="openRoomFreqModal('${esc(floor)}','${esc(room)}')">
+            ${roomFreq?`⏱ Oda: ${roomFreq}g`:'⏱ Oda Süresi Ata'}
+          </span>
+        </div>
+        <div class="card-body" style="padding:8px 14px">
+          ${tasks.map(task=>{
+            const id=tid(floor,room,task);
+            const freq=getTaskFreq(id);
+            const name=(state.taskNames?.[id])||task;
+            return `<div style="display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--border)">
+              <span style="flex:1;font-size:0.8rem;font-weight:500">${name}</span>
+              <span class="task-freq" style="cursor:pointer" onclick="openFreqModal('${esc(id)}','${esc(name)}')">
+                ${freq===1?'Her gün':freq===7?'Haftalık':`${freq} günde 1`} ✏️
+              </span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+  }
+  el.innerHTML = html||'<div class="empty-state"><div class="icon">📋</div><p>Görev yok.</p></div>';
+}
+
+// ==================== LEADERBOARD ====================
+function renderLeaderboard() {
+  const el = document.getElementById('leaderboardList');
+  if(!state.personnel.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">🏆</div><p>Personel yok.</p></div>'; return;
+  }
+  const sorted = [...state.personnel].sort((a,b)=>(b.points||0)-(a.points||0));
+  const maxPts = sorted[0]?.points || 1;
+  const rankMeta = ['gold','silver','bronze'];
+  const rankEmoji = ['🥇','🥈','🥉'];
+  el.innerHTML = sorted.map((p,i)=>{
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const rank = i<3?rankMeta[i]:'normal';
+    const pts = p.points||0;
+    const barW = maxPts>0?Math.round(pts/maxPts*100):0;
+    const barColor = i===0?'linear-gradient(90deg,#f59e0b,#fbbf24)':i===1?'linear-gradient(90deg,#94a3b8,#cbd5e1)':i===2?'linear-gradient(90deg,#cd7c42,#e09958)':'var(--primary)';
+    const done = getPersonDoneCount(p.name);
+    return `<div class="lb-item${i===0?' lb-top1':''}">
+      <div class="lb-rank ${rank}">${i<3?rankEmoji[i]:`#${i+1}`}</div>
+      <div class="lb-photo ${rank!=='normal'?rank+'-border':''}">
+        ${p.photo?`<img src="${p.photo}" alt="${p.name}">`:
+          `<div class="lb-avatar" style="background:${p.color}">${initials}</div>`}
+      </div>
+      <div class="lb-info">
+        <div class="lb-name">${p.name}</div>
+        <div class="lb-role">${p.role}</div>
+        <div class="lb-bar-wrap"><div class="lb-bar" style="width:${barW}%;background:${barColor}"></div></div>
+      </div>
+      <div class="lb-right">
+        <div class="lb-points">⭐ ${pts}</div>
+        <div class="lb-points-lbl">puan</div>
+        <div class="lb-done-count">✅ ${done} görev</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// REPORTS
+function renderReports() {
+  const el = document.getElementById('personnelReports');
+  if(!state.personnel.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">👤</div><p>Personel yok.</p></div>'; return;
+  }
+  el.innerHTML = state.personnel.map(p=>{
+    const initials = p.name.split(' ').map(w=>w[0]).join('').slice(0,2);
+    const myRecs = state.records.filter(r=>r.personnel===p.name);
+    const today = new Date().toLocaleDateString('tr-TR');
+    const todayRecs = myRecs.filter(r=>r.date===today);
+    const totalDone = getPersonDoneCount(p.name);
+    const assigned = state.assignments.filter(a=>a.personName===p.name);
+    return `<div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:40px;height:40px;border-radius:50%;overflow:hidden;flex-shrink:0">
+            ${p.photo?`<img src="${p.photo}" style="width:100%;height:100%;object-fit:cover">`:
+              `<div class="personnel-avatar" style="background:${p.color};width:100%;height:100%;margin:0;font-size:0.9rem;border-radius:50%">${initials}</div>`}
+          </div>
+          <div>
+            <div style="font-family:'Nunito',sans-serif;font-size:0.95rem;font-weight:800">${p.name}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted)">${p.role} • <span style="color:var(--gold);font-weight:700">⭐ ${p.points||0} puan</span></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <div style="text-align:center"><div style="font-family:'Nunito',sans-serif;font-size:1.2rem;font-weight:900;color:var(--success)">${totalDone}</div><div style="font-size:0.65rem;color:var(--text-muted)">Tamamlanan</div></div>
+          <div style="text-align:center"><div style="font-family:'Nunito',sans-serif;font-size:1.2rem;font-weight:900;color:var(--primary)">${todayRecs.length}</div><div style="font-size:0.65rem;color:var(--text-muted)">Bugün</div></div>
+          <div style="text-align:center"><div style="font-family:'Nunito',sans-serif;font-size:1.2rem;font-weight:900;color:var(--purple)">${assigned.length}</div><div style="font-size:0.65rem;color:var(--text-muted)">Atama</div></div>
+        </div>
+      </div>
+      <div class="card-body" style="padding:0">
+        ${myRecs.length===0?`<div style="text-align:center;padding:20px;color:var(--text-muted);font-size:0.82rem">Kayıt yok.</div>`:
+        `<table><thead><tr><th>Tarih</th><th>Kat</th><th>Oda</th><th>Görev</th></tr></thead>
+         <tbody>${[...myRecs].reverse().slice(0,10).map(r=>`
+           <tr><td style="font-size:0.75rem">${r.date}</td>
+           <td><span class="tag blue" style="font-size:0.65rem">${r.floor}</span></td>
+           <td style="font-size:0.75rem">${r.room||'-'}</td>
+           <td style="font-size:0.75rem">${r.task||'-'}</td></tr>`).join('')}
+         </tbody></table>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// RECORDS
+function renderRecords() {
+  updateAssignPersonSelects();
+  const fp = document.getElementById('recFilterPerson')?.value||'';
+  let recs = fp?state.records.filter(r=>r.personnel===fp):state.records;
+  const tbody = document.getElementById('recordsBody');
+  if(!tbody) return;
+  if(!recs.length) {
+    tbody.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted)">Kayıt yok.</td></tr>`; return;
+  }
+  tbody.innerHTML=[...recs].reverse().slice(0,100).map((r,i)=>`
+    <tr>
+      <td style="color:var(--text-muted)">${recs.length-i}</td>
+      <td style="font-size:0.75rem">${r.time||r.date}</td>
+      <td><strong style="color:${getPersonColor(r.personnel)}">${r.personnel}</strong></td>
+      <td><span class="tag blue" style="font-size:0.65rem">${r.floor}</span>${r.room?` <span style="font-size:0.72rem;color:var(--text-muted)">${r.room}</span>`:''}</td>
+      <td style="font-size:0.78rem">${r.task||'-'}</td>
+      <td><span class="tag green">✅ Tamamlandı</span></td>
+    </tr>`).join('');
+}
+function clearRecords() {
+  if(!confirm('Tüm kayıtlar silinsin mi?')) return;
+  state.records=[]; saveState(); renderRecords();
+}
+function resetTasks() {
+  if(!confirm('Tüm görev durumları sıfırlansın mı?')) return;
+  state.tasks={}; saveState();
+  if(state.currentFloor) renderFloor(state.currentFloor);
+  showToast('✅ Görevler sıfırlandı.');
+}
+function resetPoints() {
+  if(!confirm('Tüm personel puanları sıfırlansın mı?')) return;
+  state.personnel.forEach(p=>p.points=0); saveState();
+  showToast('✅ Puanlar sıfırlandı.');
+}
+
+// ==================== MY TASKS (Personnel) ====================
+function getMyAssignedTasks(personName) {
+  const today = new Date().toISOString().split('T')[0];
+  const myAssignments = state.assignments.filter(a=>a.personName===personName&&a.date===today);
+  let allMyTasks = [];
+  // Direct task assignments
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const rooms = getAllTasksForFloor(floor);
+    for(const [room, tasks] of Object.entries(rooms)) {
+      for(const task of tasks) {
+        const id = tid(floor,room,task);
+        if(state.tasks[id]?.personnel===personName) {
+          if(!allMyTasks.find(t=>t.id===id)) allMyTasks.push({floor,room,task,id});
+        }
+      }
+    }
+  }
+  // From today's assignments
+  for(const a of myAssignments) {
+    const rooms = getAllTasksForFloor(a.floor);
+    for(const [room, tasks] of Object.entries(rooms)) {
+      if(a.type==='room'&&a.room&&room!==a.room) continue;
+      if(a.type==='task'&&a.room&&room!==a.room) continue;
+      for(const task of tasks) {
+        if(a.type==='task'&&a.task&&task!==a.task) continue;
+        const id = tid(a.floor,room,task);
+        if(!allMyTasks.find(t=>t.id===id)) allMyTasks.push({floor:a.floor,room,task,id,fromAssignment:true});
+      }
+    }
+  }
+  return allMyTasks;
+}
+
+function renderMyTasks() {
+  const u = state.currentUser;
+  if(!u||u.role==='admin') return;
+  const allMyTasks = getMyAssignedTasks(u.name);
+  const total=allMyTasks.length;
+  const done=allMyTasks.filter(t=>isTaskDone(t.id)).length;
+  const person = state.personnel.find(p=>p.name===u.name);
+  document.getElementById('myTotal').textContent=total;
+  document.getElementById('myDone').textContent=done;
+  document.getElementById('myPending').textContent=total-done;
+  document.getElementById('myPoints').textContent=person?.points||0;
+  const el=document.getElementById('myTasksList');
+  if(!total) {
+    el.innerHTML=`<div class="empty-state"><div class="icon">🎉</div><p>Bugün için atanmış görev yok.<br><small>Admin sizin için görev atayacak.</small></p></div>`;
+    return;
+  }
+  const byFloor={};
+  allMyTasks.forEach(t=>{ if(!byFloor[t.floor]) byFloor[t.floor]={}; if(!byFloor[t.floor][t.room]) byFloor[t.floor][t.room]=[]; byFloor[t.floor][t.room].push(t); });
+  el.innerHTML=Object.entries(byFloor).map(([floor,rooms])=>`
+    <div class="room-section" style="margin-bottom:14px">
+      <div class="room-header" style="cursor:default"><span class="room-title">🏢 ${floor}</span></div>
+      <div class="room-body">
+        ${Object.entries(rooms).map(([room,tasks])=>`
+          <div style="margin-bottom:12px">
+            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">🏠 ${room}</div>
+            <ul class="task-list">
+              ${tasks.map(({task,id})=>{
+                const done=isTaskDone(id);
+                const overdue=isTaskOverdue(id);
+                const freq=getTaskFreq(id);
+                const days=getDaysSinceDone(id);
+                const name=(state.taskNames?.[id])||task;
+                return `<li class="task-item ${overdue&&!done?'overdue-task':''}">
+                  <div class="task-check ${done?'checked':''}" onclick="toggleTask('${esc(id)}','${esc(floor)}','${esc(room)}','${esc(task)}')"></div>
+                  <span class="task-name ${done?'done-text':''}">${name}</span>
+                  <div class="task-meta">
+                    ${overdue&&!done?`<span style="font-size:0.62rem;color:var(--danger);font-weight:700">⚠️ ${days}g geçti</span>`:''}
+                    ${done&&days!==null?`<span class="task-last-done">${days}g önce</span>`:''}
+                    <span class="task-freq ${overdue?'overdue':''}">${freq===1?'Her gün':freq===7?'Haftalık':`${freq} günde 1`}</span>
+                    <span style="font-size:0.65rem;color:var(--gold);font-weight:700">+1⭐</span>
+                  </div>
+                </li>`;
+              }).join('')}
+            </ul>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+}
+
+// ==================== CALENDAR ====================
+function dateKeyFromStr(y,m,d) { return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function getTasksDoneOnDay(personName,dateKey) { return state.records.filter(r=>r.personnel===personName&&r.dateKey===dateKey); }
+function getTasksAssignedOnDay(personName,dateKey) {
+  const assignedFloorRooms = state.assignments.filter(a=>a.personName===personName&&a.date===dateKey);
+  let tasks=[];
+  for(const floor of Object.keys(FLOOR_DATA)) {
+    const rooms=getAllTasksForFloor(floor);
+    for(const [room,roomTasks] of Object.entries(rooms)) {
+      for(const task of roomTasks) {
+        const id=tid(floor,room,task);
+        if(state.tasks[id]?.personnel===personName) tasks.push({floor,room,task,id});
+      }
+    }
+  }
+  for(const a of assignedFloorRooms) {
+    const rooms=getAllTasksForFloor(a.floor);
+    for(const [room,roomTasks] of Object.entries(rooms)) {
+      if(a.type==='room'&&a.room&&room!==a.room) continue;
+      if(a.type==='task'&&a.room&&room!==a.room) continue;
+      for(const task of roomTasks) {
+        if(a.type==='task'&&a.task&&task!==a.task) continue;
+        const id=tid(a.floor,room,task);
+        if(!tasks.find(t=>t.id===id)) tasks.push({floor:a.floor,room,task,id});
+      }
+    }
+  }
+  return tasks;
+}
+
+function renderCalendar(containerId,personName,calState,onDayClick) {
+  const now=new Date();
+  if(!calState.year) calState.year=now.getFullYear();
+  if(calState.month===null||calState.month===undefined) calState.month=now.getMonth();
+  const year=calState.year,month=calState.month;
+  const monthNames=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const dayNames=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+  const firstDay=new Date(year,month,1);
+  const lastDay=new Date(year,month+1,0);
+  const startDow=(firstDay.getDay()+6)%7;
+  const todayKey=toDateKey(now);
+  let daysHtml='';
+  for(let i=0;i<startDow;i++) daysHtml+=`<div class="cal-day other-month"></div>`;
+  for(let d=1;d<=lastDay.getDate();d++) {
+    const dk=dateKeyFromStr(year,month,d);
+    const isToday=dk===todayKey;
+    const isSelected=calState.selectedDay===dk;
+    const done=getTasksDoneOnDay(personName,dk);
+    const assigned=getTasksAssignedOnDay(personName,dk);
+    const pending=assigned.filter(t=>!done.find(r=>r.task===t.task&&r.floor===t.floor));
+    let dots=done.slice(0,4).map(()=>`<div class="cal-dot done"></div>`).join('');
+    dots+=pending.slice(0,4).map(()=>`<div class="cal-dot pending"></div>`).join('');
+    daysHtml+=`<div class="cal-day${isToday?' today':''}${isSelected?' selected':''}" onclick="${onDayClick}('${dk}')">
+      <div class="cal-day-num">${d}</div>
+      <div class="cal-dots">${dots}</div>
+    </div>`;
+  }
+  const container=document.getElementById(containerId);
+  if(!container) return;
+  container.innerHTML=`<div class="calendar-wrap">
+    <div class="calendar-header">
+      <div class="cal-nav">
+        <button onclick="calNav('${containerId}','${personName}',-1)">◀</button>
+        <span class="cal-month-label">${monthNames[month]} ${year}</span>
+        <button onclick="calNav('${containerId}','${personName}',1)">▶</button>
+      </div>
+      <h3>📅 ${personName==='__admin__'?'Takvim':personName}</h3>
+    </div>
+    <div class="calendar-grid">
+      ${dayNames.map(d=>`<div class="cal-day-name">${d}</div>`).join('')}
+      ${daysHtml}
+    </div>
+    <div class="cal-day-detail" id="${containerId}-detail"></div>
+  </div>`;
+  if(calState.selectedDay) showCalDayDetail(containerId,personName,calState.selectedDay);
+}
+
+function calNav(containerId,personName,dir) {
+  let cs = containerId==='adminCalendarWrap'?adminCalState:myCalState;
+  cs.month+=dir;
+  if(cs.month<0){cs.month=11;cs.year--;}
+  if(cs.month>11){cs.month=0;cs.year++;}
+  cs.selectedDay=null;
+  if(containerId==='adminCalendarWrap') renderAdminCalendar();
+  else renderMyCalendar();
+}
+
+function showCalDayDetail(containerId,personName,dk) {
+  const detailEl=document.getElementById(containerId+'-detail');
+  if(!detailEl) return;
+  const done=getTasksDoneOnDay(personName,dk);
+  const assigned=getTasksAssignedOnDay(personName,dk);
+  const parts=dk.split('-');
+  const displayDate=`${parts[2]}.${parts[1]}.${parts[0]}`;
+  if(!assigned.length&&!done.length) {
+    detailEl.className='cal-day-detail open';
+    detailEl.innerHTML=`<div class="cal-detail-title">📅 ${displayDate}</div><div class="empty-state" style="padding:16px"><div class="icon">📭</div><p>Bu gün için görev yok.</p></div>`;
+    return;
+  }
+  let rows='';
+  if(assigned.length) {
+    assigned.forEach(t=>{
+      const isDone=done.find(r=>r.task===t.task&&r.floor===t.floor);
+      const name=(state.taskNames?.[t.id])||t.task;
+      rows+=`<div class="cal-task-row ${isDone?'done-row':'pending-row'}">
+        <span class="cal-task-icon">${isDone?'✅':'❌'}</span>
+        <div class="cal-task-info"><div class="cal-task-name">${name}</div><div class="cal-task-meta">${t.floor} → ${t.room}</div></div>
+        <span style="font-size:0.65rem;font-weight:600">${isDone?'Yapıldı':'Bekliyor'}</span>
+      </div>`;
+    });
+  } else {
+    done.forEach(r=>{
+      rows+=`<div class="cal-task-row done-row">
+        <span class="cal-task-icon">✅</span>
+        <div class="cal-task-info"><div class="cal-task-name">${r.task}</div><div class="cal-task-meta">${r.floor} → ${r.room}</div></div>
+        <span style="font-size:0.65rem;color:#16a34a;font-weight:600">Yapıldı</span>
+      </div>`;
+    });
+  }
+  const doneCount=assigned.length?assigned.filter(t=>done.find(r=>r.task===t.task&&r.floor===t.floor)).length:done.length;
+  const totalCount=assigned.length||done.length;
+  detailEl.className='cal-day-detail open';
+  detailEl.innerHTML=`<div class="cal-detail-title">📅 ${displayDate} — <span style="color:var(--success)">${doneCount} tamamlandı</span> / <span style="color:var(--danger)">${totalCount-doneCount} bekliyor</span></div>${rows}`;
+}
+
+function renderMyCalendar() {
+  const u=state.currentUser;
+  if(!u||u.role==='admin') return;
+  if(myCalState.month===null||myCalState.month===undefined){const now=new Date();myCalState.year=now.getFullYear();myCalState.month=now.getMonth();}
+  renderCalendar('myCalendarWrap',u.name,myCalState,'myCalDayClick');
+}
+function myCalDayClick(dk) { myCalState.selectedDay=myCalState.selectedDay===dk?null:dk; renderMyCalendar(); }
+
+function renderAdminCalendar() {
+  const wrap=document.getElementById('adminCalendarWrap');
+  if(!wrap) return;
+  const btnContainer=document.getElementById('adminCalPersonBtns');
+  if(btnContainer) {
+    if(!adminCalState.person&&state.personnel.length>0) adminCalState.person=state.personnel[0].name;
+    btnContainer.innerHTML=state.personnel.map(p=>{
+      const isActive=adminCalState.person===p.name;
+      return `<button class="person-cal-btn${isActive?' active':''}"
+        style="${isActive?`background:${p.color};border-color:${p.color}`:'color:'+p.color+';border-color:'+p.color}"
+        onclick="adminCalSelectPerson('${esc(p.name)}')">
+        ${p.photo?`<img src="${p.photo}" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px">`:''} ${p.name}
+      </button>`;
+    }).join('');
+  }
+  if(!adminCalState.person){wrap.innerHTML='<div class="empty-state"><div class="icon">👤</div><p>Personel seçin.</p></div>';return;}
+  if(adminCalState.month===null||adminCalState.month===undefined){const now=new Date();adminCalState.year=now.getFullYear();adminCalState.month=now.getMonth();}
+  renderCalendar('adminCalendarWrap',adminCalState.person,adminCalState,'adminCalDayClick');
+}
+function adminCalSelectPerson(name){adminCalState.person=name;adminCalState.selectedDay=null;renderAdminCalendar();}
+function adminCalDayClick(dk){adminCalState.selectedDay=adminCalState.selectedDay===dk?null:dk;renderAdminCalendar();}
+
+// ==================== MOBILE ====================
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay')?.classList.toggle('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay')?.classList.remove('open');
+}
+
+// ==================== INIT ====================
+function init() {
+  document.getElementById('topbarDate').textContent = new Date().toLocaleDateString('tr-TR',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+  const rd=document.getElementById('assignDate');
+  if(rd) rd.value=new Date().toISOString().split('T')[0];
+  loadState();
+  updateDormNameUI();
+}
+init();
+</script>
+</body>
+</html>
